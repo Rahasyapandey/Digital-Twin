@@ -1,0 +1,101 @@
+import { edges, sample } from '../world/route-map.js';
+import { scenarios } from '../world/scenarios.js';
+import { readSensors } from '../sensors/range.js';
+import { updateMotion } from '../sensors/motion.js';
+import { perceive } from '../perception/perceive.js';
+import { plan } from '../planning/shortest-path.js';
+import { drive } from '../control/drive.js';
+import { park } from '../control/stations.js';
+import { telemetryRow } from '../data/telemetry.js';
+
+export const STEP_SECONDS = 1 / 60;
+const SCAN_SECONDS = 1 / 20;
+const LOG_SECONDS = 1 / 10;
+const CLOCK_TOLERANCE = 0.00001;
+
+// One independent run. The browser and the tests use this same entry point.
+export function createSimulation(mode, roadAt, autoRoute = true) {
+  if (!Object.hasOwn(scenarios, mode)) throw new Error('Unknown scenario ' + mode);
+  const scene = { ...scenarios[mode] };
+  const truck = {
+    t: 0,
+    mode,
+    route: plan('start', 'load', 'none'),
+    s: 0,
+    v: 0,
+    acc: 0,
+    yawRate: 0,
+    pose: sample(edges[0], 0),
+    state: 'drive',
+    cargo: 0,
+    bed: 0,
+    wait: 0,
+    target: 'load',
+    timeSample: 0,
+    diverted: false,
+    delivered: 0,
+    stopCount: 0,
+  };
+  const events = [],
+    rows = [];
+  function note(text) {
+    events.unshift([truck.t, text]);
+    events.length = Math.min(events.length, 5);
+  }
+  function scan() {
+    const frame = readSensors(truck, scene, roadAt);
+    const result = perceive(frame, roadAt, truck.route, truck.s);
+    Object.assign(truck, result);
+  }
+  function toggleObstacle() {
+    if (scene.fault) {
+      scene.fault = false;
+      note('Sensor signal restored');
+    } else if (scene.rock) {
+      scene.rock = null;
+      note('Main lane cleared');
+    } else {
+      scene.rock = [531, 574];
+      note('Rock added to main lane');
+    }
+    scan();
+  }
+  function step(dt = STEP_SECONDS) {
+    if (truck.state === 'complete') return;
+    truck.t += dt;
+    truck.odo = (truck.odo || 0) + truck.v * dt;
+    const previousSpeed = truck.v,
+      previousHeading = truck.pose.a;
+    if (truck.t > 3600 && rows.length > 36000) rows.splice(0, 1000);
+
+    // 1. Obtain a fresh perception result at each sensor sample.
+    if (!truck.nextScan || truck.t >= truck.nextScan) {
+      scan();
+      truck.nextScan = truck.t + (SCAN_SECONDS - CLOCK_TOLERANCE);
+    }
+    // 2. Move along the assigned route or handle the current station.
+    if (truck.route.length) drive(truck, dt, autoRoute, note, scan);
+    else park(truck, dt, note);
+
+    // 3. Measure the resulting motion, then persist the current CSV sample.
+    updateMotion(truck, previousSpeed, previousHeading, dt);
+    if (truck.t >= truck.timeSample || truck.state === 'complete') {
+      rows.push(telemetryRow(truck, scene));
+      truck.timeSample = truck.t + (LOG_SECONDS - CLOCK_TOLERANCE);
+    }
+  }
+  note('Loading job assigned');
+  scan();
+  rows.push(telemetryRow(truck, scene));
+  return {
+    truck,
+    scene,
+    rows,
+    events,
+    step,
+    toggleObstacle,
+    setAutoRoute(enabled) {
+      autoRoute = enabled;
+    },
+  };
+}
