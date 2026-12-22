@@ -1,40 +1,63 @@
-# MineShift 3D
+# Digital Twin
 
-**Run the demo** by opening [dist/index.html](dist/index.html) in Chrome or Edge after extracting the ZIP. It runs offline. Select **Rock in lane** and **Mine overview** to see the bypass. Switch to **Follow truck** for loading.
+A stand-alone, software-only mining fleet simulator built on the earlier Digital Twin 3D route, perception, station and underground scene modules. The three applications share one running fleet in the same browser tab. No server, account, API key or internet access is needed to run the included build. The hosted version uses the same simulation as the offline build.
 
-**Start reading the code** in [workflow.js](src/simulation/workflow.js). Its `scan()` and `step()` functions connect the modules. The [workflow guide](docs/WORKFLOW.md) follows a real run of this simulation and explains the handoff between team members.
+[Open the live Digital Twin demo](https://rahasyapandey.github.io/Digital-Twin/)
 
-## Who works where
+## Run the demonstration
 
-| Responsibility | Source folder | Start here |
-| --- | --- | --- |
-| Virtual LiDAR, radar and motion readings | [sensors](src/sensors/) | [range.js](src/sensors/range.js) |
-| **Perception** | [perception](src/perception/) | [perceive.js](src/perception/perceive.js) |
-| **Data engineering** | [data](src/data/) | [telemetry.js](src/data/telemetry.js) and [sample CSV](examples/rock-in-lane.csv) |
-| Path planning | [planning](src/planning/) | [shortest-path.js](src/planning/shortest-path.js) |
-| Vehicle control, loading and unloading | [control](src/control/) | [drive.js](src/control/drive.js) and [stations.js](src/control/stations.js) |
-| Destinations, roads and scenarios | [world](src/world/) | [route-map.js](src/world/route-map.js) |
-| Tunnel, truck and excavator | [scene3d/models](src/scene3d/models/) | [mine.js](src/scene3d/models/mine.js), [truck.js](src/scene3d/models/truck.js), [excavator.js](src/scene3d/models/excavator.js) |
-| Camera, rendering and sensor rays | [scene3d](src/scene3d/) | [frame.js](src/scene3d/frame.js) and [camera.js](src/scene3d/camera.js) |
-| Dashboard, buttons and CSV download | [frontend](src/frontend/) | [controls.js](src/frontend/controls.js) |
-| Simulation timing and browser startup | [simulation](src/simulation/) | [main.js](src/main.js) and [workflow.js](src/simulation/workflow.js) |
+Open **dist/index.html** in a current desktop browser. On macOS you can drag it into Chrome. No terminal is needed. From the extracted project folder you can also run `open dist/index.html`.
 
-All processing runs in the browser. The map and sensor readings are synthetic. Perception uses geometric rules. This version has no server, database, trained ML model or physical machine connection.
+1. Start with **HT-01**. Hover over the front-left tyre, radar, roof LiDAR, coal or dump body. Click a marker to pin a channel. Drag to rotate, double-click to reset or use the camera controls. The flip button exposes the far wheels.
+2. Choose **Tyre leak → Front left → Normal → Inject fault**. The measured pressure falls and temperature rises. The speed cap is reduced after about eight simulated seconds. A hold is requested at about seventeen seconds. Actual motion also depends on traffic and the current station.
+3. Open **Maintenance**. Look at the baseline, current value, simulated stop limit and forecast. The first estimate saved after three seconds is compared with the actual crossing. A repair performed before crossing has no forecast error to report.
+4. In **Telemetry**, filter to **Tyres** and compare the same wheel with other wheels. Search, then click a row to pin it. **Export CSV** downloads the latest five minutes across all vehicles, grouped by vehicle. Save before closing or resetting.
+5. **Restore HT-01** clears all its faults. **Repair** in the service queue resolves only the specified fault. Switch to **Mine** to see fleet movement, route selection, excavator, crusher and bypass. **Follow** rides with the selected truck. Try **Block main lane** before a vehicle reaches the junction, then **Clear rock**.
+6. For a second case, combine **Radar outage** and **LiDAR obscured** on one vehicle. Repair only one and observe the remaining speed restriction.
 
-## Edit and test
+The time buttons pause and change the simulated clock between 1×, 2× and 4×. A run begins with 20 simulated seconds of history and vehicles already at different points in the shift. The first chart fills its 30-second window during the next 10 seconds. Reopening the page starts a fresh run.
 
-Open this folder in VS Code. Use Node.js 20 or later to work on the source. In the terminal at the project root, run these commands.
+## Fleet
+
+| Asset | Vehicle profile | Nominal capacity | Wheel positions | Channels |
+| --- | --- | ---: | ---: | ---: |
+| HT-01 | Rigid haul truck | 90 t | 4 | 43 |
+| HT-02 | Articulated hauler | 45 t | 6 | 47 |
+| HT-03 | Low-profile dumper | 32 t | 4 | 43 |
+
+There are 35 common measurements and calculated quantities plus pressure and temperature per modelled wheel. This gives 133 channel streams at five samples per simulated second per vehicle. A channel is a piece of data, so the count includes estimates and repeated measurements across wheels. The count does not represent 133 installed sensors. The vehicle profiles, single-track motion, capacities, thresholds and scaled environment are illustrative.
+
+## Source map
+
+| Path | Purpose |
+| --- | --- |
+| src/main.js and src/ui | Application state, browser controls, charts and export |
+| src/view | Interactive Three.js truck models, mine, ray picking, camera and CPU fallback |
+| src/scene3d | Procedural underground mine and excavator geometry |
+| src/world | Mine road graph, virtual road mask and scenarios |
+| src/sensors and src/perception | Simulated range scans, motion and obstacle detection |
+| src/planning, src/control and src/simulation | Routing, speed, station logic and haul cycles |
+| src/engine/catalog.js | Profiles, fault rates, thresholds, channel names and units |
+| src/engine/signals.js | Synthetic sensor measurements and derived values |
+| src/engine/fleet.js | Fleet spacing, faults, repairs, history, events and CSV |
+| src/engine/forecast.js | Linear fit and projected time to a limit |
+| docs/DEMO.md | Faculty script, fault matrix and model boundaries |
+| docs/telemetry-dictionary.csv | Export column names, units and applicability |
+| examples/tyre-leak-recovery.csv | 900 observed simulator records, including a fault and repair |
+| tests | Repeatable simulator checks |
+| licenses | Third-party notices for Three.js, Lucide and Inter |
+
+## Develop locally
+
+With Node.js 22 or newer and npm installed, use the following commands from this folder. The first command downloads the locked dependencies. The bundled HTML runs without them.
 
 ```sh
 npm ci
 npm test
-npm run trace
 npm run build
+npm start
 ```
 
-- `npm ci` installs the development dependencies. Only the installation needs internet access.
-- `npm test` runs the perception, planning, haulage and 3D checks.
-- `npm run trace` prints sensor values and decisions when the truck changes state.
-- `npm run build` turns your edited source into one offline file in `dist/`. Refresh the browser after rebuilding.
+Open http://127.0.0.1:4173/ in a browser. Stop the local server with Control+C. After editing the source, rebuild and refresh. Run `node tools/dictionary.mjs` to regenerate the data dictionary when changing channel definitions.
 
-Edit `src/` and keep [original/index.html](original/index.html) as the untouched published copy. The build writes only to `dist/`. [Watch the original demo video](demo/MineShift-3D-Demo.mp4). Video export tools are optional and live in [tools/movie](tools/movie/README.md).
+No cloud backend, persistent database or physical vehicle interface is used. This research prototype runs its simulation, data pipeline and forecast locally. The forecast fits recent synthetic readings to a line. There is no trained failure classifier or validated equipment-life model. See the limitations in [the demo guide](docs/DEMO.md).

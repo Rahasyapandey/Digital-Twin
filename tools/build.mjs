@@ -1,27 +1,38 @@
 import { build } from 'esbuild-wasm';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-
-const root = new URL('../', import.meta.url);
-const read = (file) => readFile(new URL(file, root), 'utf8');
-const { outputFiles } = await build({
-  absWorkingDir: fileURLToPath(root),
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+const result = await build({
   entryPoints: ['src/main.js'],
   bundle: true,
+  minify: true,
+  format: 'iife',
+  platform: 'browser',
   write: false,
   target: 'es2022',
-  platform: 'browser',
-  format: 'iife',
-  charset: 'utf8',
-  minify: false,
+  legalComments: 'inline',
 });
-const script = outputFiles[0].text;
-const template = await read('src/frontend/page.template.html');
-const css = await read('src/frontend/styles.css');
-const page = template
-  .replace('/* MINESHIFT_CSS */', () => css)
-  .replace('/* MINESHIFT_JS */', () => script);
-if (!page.includes(script) || !page.includes(css)) throw Error('Check template placeholders');
-await mkdir(new URL('dist/', root), { recursive: true });
-await writeFile(new URL('dist/index.html', root), page);
-console.log('Open dist/index.html to run MineShift 3D offline.');
+const js = result.outputFiles[0].text.replaceAll('</script', '<\\/script');
+let css = await readFile('src/ui/style.css', 'utf8');
+for (const w of [400, 500, 600, 700]) {
+  const font = await readFile('node_modules/@fontsource/inter/files/inter-latin-' + w + '-normal.woff2');
+  css =
+    '@font-face{font-family:Inter;src:url(data:font/woff2;base64,' +
+    font.toString('base64') +
+    ") format('woff2');font-weight:" +
+    w +
+    '}\n' +
+    css;
+}
+const licenses = await Promise.all(
+  ['three', 'lucide', 'inter'].map((name) => readFile('licenses/' + name + '.txt', 'utf8')),
+);
+const html =
+  (await readFile('src/ui/index.html', 'utf8'))
+    .replace('/*STYLE*/', () => css)
+    .replace('/*APP*/', () => js) +
+  '\n<!-- Third-party licenses\n' +
+  licenses.join('\n').replaceAll('--', '- -') +
+  '\n-->\n';
+await mkdir('dist', { recursive: true });
+await writeFile('dist/index.html', html);
+await writeFile('index.html', html);
+console.log('Built dist/index.html · ' + Math.round(html.length / 1024) + ' KiB');

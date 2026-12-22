@@ -10,7 +10,7 @@ export function drive(truck, dt, autoRoute, note, rescan) {
   const distanceLeft = truck.route.reduce((sum, e) => sum + e.len, 0) - truck.s;
   const targetSpeed = truck.block
     ? 0
-    : min(52, sqrt(2 * 23 * distanceLeft), edge.name === 'bypass' ? 32 : 52);
+    : min(truck.limit ?? 52, sqrt(2 * 23 * distanceLeft), edge.name === 'bypass' ? 32 : 52);
   truck.v += clamp(targetSpeed - truck.v, -dt * 31, dt * 19);
   if (truck.block) {
     if (!['brake', 'blocked', 'fault'].includes(truck.state)) {
@@ -29,8 +29,7 @@ export function drive(truck, dt, autoRoute, note, rescan) {
     }
   } else {
     truck.wait = 0;
-    truck.state =
-      truck.diverted && truck.target === 'load' && edge.to !== 'load' ? 'replan' : 'drive';
+    truck.state = truck.diverted && truck.target === 'load' && edge.to !== 'load' ? 'replan' : 'drive';
   }
   truck.s += dt * truck.v;
   if (truck.s >= edge.len - 0.002) {

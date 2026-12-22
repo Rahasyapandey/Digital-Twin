@@ -1,0 +1,58 @@
+column,group,name,unit,applies_to
+time_s,Context,Simulation time,s,All
+truck_id,Context,Vehicle identifier,,All
+state,Context,Current activity,,All
+target,Context,Assigned destination,,All
+fault_types,Context,Injected fault types in activation order,,All
+fault_channels,Context,Corresponding channel IDs in activation order,,All
+fault_level,Context,Response level 0 normal or observing / 1 limit / 2 hold,,All
+health_pct,Context,Synthetic condition index,%,All
+speed_cap_kmh,Context,Cap imposed by asset health before traffic and route limits,km/h,All
+delivered_t,Context,Cumulative delivered mass after tipping,t,All
+speed,Motion,Ground speed,km/h,All
+wheel,Motion,Wheel speed,rpm,All
+accel,Motion,Acceleration,m/s²,All
+yaw,Motion,Yaw rate,°/s,All
+heading,Motion,Heading,°,All
+steer,Motion,Steering angle,°,All
+distance,Motion,Trip distance,m,All
+stopDist,Motion,Stop estimate,m,All
+rpm,Powertrain,Engine speed,rpm,All
+load,Powertrain,Engine load,%,All
+coolant,Powertrain,Coolant temperature,°C,All
+oil,Powertrain,Oil pressure,bar,All
+oilT,Powertrain,Oil temperature,°C,All
+exhaust,Powertrain,Exhaust temperature,°C,All
+fuel,Powertrain,Fuel level,%,All
+flow,Powertrain,Fuel rate,L/h,All
+battery,Powertrain,Bus voltage,V,All
+torque,Powertrain,Shaft torque,N·m,All
+brake,Chassis,Brake temperature,°C,All
+brakeP,Chassis,Brake pressure,bar,All
+vib,Chassis,Axle vibration,mm/s,All
+hub,Chassis,Hub temperature,°C,All
+suspension,Chassis,Suspension pressure,bar,All
+payload,Payload,Payload,t,All
+util,Payload,Capacity used,%,All
+bed,Payload,Bed angle,°,All
+hyd,Payload,Hydraulic pressure,bar,All
+hydT,Payload,Hydraulic temperature,°C,All
+lift,Payload,Cylinder travel,mm,All
+radar,Perception,Radar signal,dB,All
+radarD,Perception,Front radar clearance,m,All
+visibility,Perception,LiDAR range limit,m,All
+lidar,Perception,Front LiDAR clearance,m,All
+rear,Perception,Rear LiDAR clearance,m,All
+returns,Perception,LiDAR returns,rays,All
+fl,Tyres,Front left tyre pressure,psi,All
+flT,Tyres,Front left tyre temperature,°C,All
+fr,Tyres,Front right tyre pressure,psi,All
+frT,Tyres,Front right tyre temperature,°C,All
+rl,Tyres,Rear left tyre pressure,psi,All
+rlT,Tyres,Rear left tyre temperature,°C,All
+rr,Tyres,Rear right tyre pressure,psi,All
+rrT,Tyres,Rear right tyre temperature,°C,All
+ml,Tyres,Middle left tyre pressure,psi,HT-02
+mlT,Tyres,Middle left tyre temperature,°C,HT-02
+mr,Tyres,Middle right tyre pressure,psi,HT-02
+mrT,Tyres,Middle right tyre temperature,°C,HT-02

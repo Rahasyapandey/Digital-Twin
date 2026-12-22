@@ -24,8 +24,7 @@ export function excavator(truck) {
   for (const s of [-1, 1]) {
     cuboid(base, 0, s * 14, 5.5, 47, 9, 10, tire);
     for (let i = 0; i < 18; i++) cuboid(base, -22 + i * 2.6, s * 14, 6, 1.6, 9.4, 10.1, iron);
-    for (let i = -2; i <= 2; i++)
-      rod(base, [i * 9, s * 18, 5.5], [i * 9, s * 19, 5.5], 4, carbon, 10);
+    for (let i = -2; i <= 2; i++) rod(base, [i * 9, s * 18, 5.5], [i * 9, s * 19, 5.5], 4, carbon, 10);
   }
   rod(base, [0, 0, 5], [0, 0, 14], 15, iron, 15);
   // The controller allows two three-second bucket cycles.
