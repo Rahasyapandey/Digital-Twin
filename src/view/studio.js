@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { vehicle } from './vehicle.js';
 import { software } from './fallback.js';
+import { spurs } from '../world/route-map.js';
 import { mineWorld } from './mine.js';
 const PI = Math.PI;
 const clip = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -84,7 +85,11 @@ function pad() {
 }
 export function studio(canvas, assets, roadAt, callbacks) {
   let render;
-  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, preserveDrawingBuffer: true });
+  const gl = canvas.getContext('webgl2', {
+    alpha: true,
+    antialias: true,
+    preserveDrawingBuffer: true,
+  });
   if (gl) {
     render = new T.WebGLRenderer({
       canvas,
@@ -225,7 +230,8 @@ export function studio(canvas, assets, roadAt, callbacks) {
         if (t.target === 'load' && !t.route.length) {
           target.set(33, 1.5, 23);
           view(yaw - 1.21, 0.33 + pitch, Math.max(33, 40 / cam.aspect) * zoom);
-        } else view(yaw - t.pose.a - PI / 2 + 0.17, pitch + 0.15, Math.max(21, 26 / cam.aspect) * zoom);
+        } else
+          view(yaw - t.pose.a - PI / 2 + 0.17, pitch + 0.15, Math.max(21, 26 / cam.aspect) * zoom);
       }
     }
     render.render(scene, cam);
@@ -253,11 +259,30 @@ export function studio(canvas, assets, roadAt, callbacks) {
         }),
       );
       for (const [x, y, label] of [
-        [941, 505, 'LOAD'],
+        [892, 488, 'LOAD'],
+        [236, 509, 'START'],
         [335, 98, 'CRUSHER'],
         [542, 291, 'BYPASS'],
       ])
-        points.push({ ...project(mine.point(x, y, 6)), label, id: label });
+        points.push({
+          ...project(mine.point(x, y, 6)),
+          label: { LOAD: 'LOADING BAY', START: 'START BAY' }[label] || label,
+          id: label,
+        });
+      for (const e of spurs) {
+        const p = project(mine.point(e.stand.x, e.stand.y, 4));
+        const id = e.bay.toUpperCase();
+        const stand = project(mine.point(e.stand.x, e.stand.y, 0.6));
+        // Keep labels off the moving truck flags at the default mine view.
+        if (id === 'SOUTH') p.y += 25;
+        else if (id === 'NORTH') p.y -= Math.min(46, Math.max(34, h * 0.14));
+        else {
+          const x = p.x + (id === 'EAST' ? 86 : -63);
+          if (x >= 40 && x <= w - 40) p.x = x;
+          else p.y -= 29;
+        }
+        points.push({ ...p, id, label: id + ' BAY', stand });
+      }
       if (callbacks.fleet.rock)
         points.push({ ...project(mine.point(531, 574, 3)), label: 'ROCK', id: 'rock' });
     }

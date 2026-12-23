@@ -28,21 +28,18 @@ export function castRay(roadAt, origin, heading, limit, rock = null) {
 
 // Only this sensor stage receives the simulated rock coordinates.
 export function readSensors({ pose, t }, scene, roadAt) {
-  if (scene.fault && t >= 1.4) return { time: t, quality: 'Lost', scans: [] };
-  const dust = scene.lensDust || (scene.dust && pose.y > 488 && pose.x < 720);
-  const scans = devices
-    .filter((d) => d.key !== 'radar' || !scene.noRadar)
-    .map(({ key, offset, yaw, halfFov, steps, maxRange }) => {
-      const src = { x: pose.x + offset * Math.cos(pose.a), y: pose.y + offset * Math.sin(pose.a) };
-      const limit = dust && key === 'front' ? 82 : maxRange;
-      const rays = [];
-      for (let i = 0; i <= steps; i++) {
-        const bearing = (halfFov * ((2 * i) / steps - 1) * Math.PI) / 180;
-        const heading = pose.a + yaw + bearing;
-        const { distance, hit } = castRay(roadAt, src, heading, limit, scene.rock);
-        rays.push({ heading, bearing, distance, hit });
-      }
-      return { key, src, limit, rays };
-    });
+  const dust = scene.dust && pose.y > 488 && pose.x < 720;
+  const scans = devices.map(({ key, offset, yaw, halfFov, steps, maxRange }) => {
+    const src = { x: pose.x + offset * Math.cos(pose.a), y: pose.y + offset * Math.sin(pose.a) };
+    const limit = dust && key === 'front' ? 82 : maxRange;
+    const rays = [];
+    for (let i = 0; i <= steps; i++) {
+      const bearing = (halfFov * ((2 * i) / steps - 1) * Math.PI) / 180;
+      const heading = pose.a + yaw + bearing;
+      const { distance, hit } = castRay(roadAt, src, heading, limit, scene.rock);
+      rays.push({ heading, bearing, distance, hit });
+    }
+    return { key, src, limit, rays };
+  });
   return { time: t, quality: dust ? 'Dust' : 'Good', scans };
 }

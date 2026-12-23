@@ -2,13 +2,29 @@ column,group,name,unit,applies_to
 time_s,Context,Simulation time,s,All
 truck_id,Context,Vehicle identifier,,All
 state,Context,Current activity,,All
-target,Context,Assigned destination,,All
-fault_types,Context,Injected fault types in activation order,,All
-fault_channels,Context,Corresponding channel IDs in activation order,,All
-fault_level,Context,Response level 0 normal or observing / 1 limit / 2 hold,,All
-health_pct,Context,Synthetic condition index,%,All
-speed_cap_kmh,Context,Cap imposed by asset health before traffic and route limits,km/h,All
+target,Context,Current route destination,,All
+assignment,Context,Operator request active or queued,,All
+command,Context,Longitudinal or steering action,,All
+turn,Context,Steering direction,,All
+reason,Context,Decision explanation,,All
+leader,Context,Lead vehicle on the route when present,,All
 delivered_t,Context,Cumulative delivered mass after tipping,t,All
+gpsLat,GPS,GPS latitude,° N,All
+gpsLon,GPS,GPS longitude,° E,All
+goalLat,GPS,Destination latitude,° N,All
+goalLon,GPS,Destination longitude,° E,All
+speedRef,Control,Target speed,km/h,All
+steerRef,Control,Commanded steering,°,All
+throttle,Control,Throttle command,%,All
+brakeCmd,Control,Brake command,%,All
+bearing,Control,Waypoint bearing,°,All
+error,Control,Bearing error,°,All
+track,Control,Cross-track error,m,All
+gap,Control,Lead truck gap,m,All
+remaining,Control,Distance to planned stop,m,All
+blocked,Control,Path blocked,flag,All
+imu,Control,IMU input heading,°,All
+encoder,Control,Speed input,km/h,All
 speed,Motion,Ground speed,km/h,All
 wheel,Motion,Wheel speed,rpm,All
 accel,Motion,Acceleration,m/s²,All

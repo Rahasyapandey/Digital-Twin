@@ -1,6 +1,7 @@
 import { detectObstacles } from './detection.js';
 import { sample } from '../world/route-map.js';
 
+export const STOP_RANGE = 206; // dm
 // Look 24.5 m down the selected route in 0.5 m increments. Only the two
 // forward devices can block forward travel. A rear hit is still displayed.
 function intersectsPath(scans, route, offset) {
@@ -28,8 +29,33 @@ export function perceive(frame, roadAt, route, offset) {
   const detections = detectObstacles(frame, roadAt);
   const nearest = Math.min(detections.front ?? Infinity, detections.radar ?? Infinity);
   const range = Number.isFinite(nearest) ? nearest : null;
-  const block =
-    frame.quality === 'Lost' ||
-    (range !== null && range < 206 && intersectsPath(detections.scans, route, offset));
-  return { ...detections, quality: frame.quality, range, block };
+  const inPath = range !== null && intersectsPath(detections.scans, route, offset);
+  const block = frame.quality === 'Lost' || (inPath && range < STOP_RANGE);
+  // Store the displayed central readings with the same observation used for control.
+  const central = {};
+  let compared = 0,
+    candidates = 0;
+  for (const scan of detections.scans) {
+    const mid = Math.floor(scan.rays.length / 2);
+    central[scan.key] = Math.min(...scan.rays.slice(mid - 2, mid + 3).map((r) => r.distance)) / 10;
+    if (scan.key !== 'rear') {
+      compared += scan.rays.length;
+      candidates += scan.rays.filter((r) => r.hazard).length;
+    }
+  }
+  return {
+    ...detections,
+    quality: frame.quality,
+    range,
+    block,
+    evidence: {
+      central,
+      compared,
+      candidates,
+      inPath,
+      range,
+      quality: frame.quality,
+      stopRange: STOP_RANGE,
+    },
+  };
 }

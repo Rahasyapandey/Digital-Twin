@@ -1,4 +1,4 @@
-import { edges } from '../world/route-map.js';
+import { edges, spurs } from '../world/route-map.js';
 const cyan = '#4bd5fa',
   gold = '#ffbd32',
   red = '#ff755e';
@@ -31,32 +31,31 @@ function dot(g, x, y, r, c) {
   g.arc(x, y, r, 0, Math.PI * 2);
   g.fill();
 }
-export function chart(canvas, a, id, small = false, projected = null, tint = cyan) {
+export function chart(canvas, a, id, small = false, tint = cyan) {
   const [g, w, h] = prepare(canvas);
   if (!g) return;
-  const f = a.issues.find((f) => f.key === id),
-    color = f ? (f.level === 2 ? red : gold) : tint;
+  const color = tint;
+  const ref = !small && { steer: 'steerRef', speed: 'speedRef' }[id];
   const points = a.history.slice(-151);
   const finite = points.map((h) => h.values[id]).filter(Number.isFinite);
-  const projection = projected && projected.eta > 0 && f;
+  if (ref) finite.push(...points.map((h) => h.values[ref]));
   let lo = Math.min(...finite),
     hi = Math.max(...finite);
   if (!finite.length) {
     lo = 0;
     hi = 1;
   }
-  if (projection) {
-    lo = Math.min(lo, f.threshold);
-    hi = Math.max(hi, f.threshold);
-  }
-  const pad = Math.max(0.05, Math.abs(hi) * 0.008, (hi - lo) * 0.17);
+  const gps = /^(gps|goal)(Lat|Lon)$/.test(id);
+  const pad = gps
+    ? Math.max(0.000002, (hi - lo) * 0.17)
+    : Math.max(0.05, Math.abs(hi) * 0.008, (hi - lo) * 0.17);
   hi += pad;
   lo -= pad;
-  const left = small ? 1 : 47,
+  const left = small ? 1 : gps ? 68 : 47,
     top = small ? 1 : 9,
     bottom = h - (small ? 1 : 23),
     right = w - (small ? 2 : 15);
-  const total = 30 + (projection ? Math.max(8, projected.eta) : 0);
+  const total = 30;
   const X = (t) => left + ((right - left) * (t - a.now + 30)) / total,
     Y = (v) => bottom - ((bottom - top) * (v - lo)) / (hi - lo);
   if (!small) {
@@ -68,33 +67,12 @@ export function chart(canvas, a, id, small = false, projected = null, tint = cya
       const val = lo + (hi - lo) * fraction,
         y = Y(val);
       line(g, left, y, right, y, '#2a3645');
-      g.fillText(val.toFixed(hi - lo < 0.6 ? 2 : hi - lo > 30 ? 0 : 1), left - 9, y);
+      g.fillText(val.toFixed(gps ? 6 : hi - lo < 0.6 ? 2 : hi - lo > 30 ? 0 : 1), left - 9, y);
     }
     g.textAlign = 'center';
     for (let i = -30; i <= 0; i += w < 420 ? 10 : 5) {
       const x = X(a.now + i);
       g.fillText(i === 0 ? 'Now' : i + 's', x, h - 7);
-    }
-    if (f && f.start >= a.now - 30) {
-      const x = X(f.start);
-      g.setLineDash([3, 4]);
-      line(g, x, top, x, bottom, gold);
-      g.setLineDash([]);
-      g.fillStyle = gold;
-      g.textAlign = x > right - 55 ? 'right' : 'left';
-      g.fillText('Fault', x + (g.textAlign === 'right' ? -5 : 5), top + 6);
-    }
-    if (projection) {
-      const x = X(a.now + projected.eta),
-        y = Y(f.threshold);
-      g.setLineDash([5, 4]);
-      line(g, X(a.now), Y(projected.last), x, y, gold, 2);
-      line(g, left, y, right, y, red);
-      g.setLineDash([]);
-      dot(g, x, y, 3, red);
-      g.textAlign = 'right';
-      g.fillStyle = red;
-      g.fillText('Limit', right - 6, y + (y > h / 2 ? -9 : 10));
     }
   }
   const gradient = g.createLinearGradient(0, 0, 0, bottom);
@@ -127,6 +105,15 @@ export function chart(canvas, a, id, small = false, projected = null, tint = cya
     dot(g, x, y, 3, color);
   }
   trace();
+  if (ref) {
+    g.beginPath();
+    g.setLineDash([5, 4]);
+    g.strokeStyle = gold;
+    g.lineWidth = 1.6;
+    for (const pt of points) g.lineTo(X(pt.time), Y(pt.values[ref]));
+    g.stroke();
+    g.setLineDash([]);
+  }
 }
 export function map(canvas, fleet, index) {
   const [g, w, h] = prepare(canvas);
@@ -140,7 +127,7 @@ export function map(canvas, fleet, index) {
     [7, '#1b2834'],
     [1, '#62869b'],
   ]) {
-    for (const e of edges) {
+    for (const e of [...spurs, ...edges]) {
       g.lineWidth = thick;
       g.strokeStyle = c;
       g.beginPath();
@@ -163,7 +150,7 @@ export function map(canvas, fleet, index) {
       x = X(p.x),
       y = Y(p.y),
       sel = a.index === index;
-    const c = a.level === 2 ? red : sel ? gold : cyan;
+    const c = a.run.truck.parked ? red : sel ? gold : cyan;
     if (sel) dot(g, x, y, 11, c + '48');
     dot(g, x, y, sel ? 6 : 5, '#0c1723');
     dot(g, x, y, sel ? 4.5 : 3.5, c);

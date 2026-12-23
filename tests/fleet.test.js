@@ -1,135 +1,178 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newFleet, advance, status, inject, repair, csv, rock } from '../src/engine/fleet.js';
-import { forecast } from '../src/engine/forecast.js';
+import { newFleet, advance, requestStop, csv, rock } from '../src/engine/fleet.js';
+import { separation, dispatch } from '../src/engine/traffic.js';
 import { createSimulation } from '../src/simulation/workflow.js';
-// A wall-free fixture isolates timing and target transitions from the browser road mask.
+import { edges, spurs } from '../src/world/route-map.js';
+import { command, observe, move } from '../src/control/guidance.js';
+import { forecast } from '../src/engine/forecast.js';
+import { readFileSync } from 'node:fs';
+
 const clear = () => true;
-function run(fleet, seconds) {
-  for (let j = 0; j < Math.round(60 * seconds); j++) advance(fleet);
+function run(f, s) {
+  for (let i = 0; i < 60 * s; i++) advance(f);
 }
-test('Truck variants have the expected independent finite data channels', () => {
+test('All original channels plus controller values are sampled at 5 Hz for each profile', () => {
   const f = newFleet(clear);
   assert.deepEqual(
     f.assets.map((a) => a.channels.length),
-    [43, 47, 43],
+    [59, 63, 59],
   );
   for (const a of f.assets) {
     assert.equal(a.history.length, 100);
     for (const h of a.history)
-      for (const c of a.channels) assert.ok(Number.isFinite(h.values[c.id]), a.p.id + ' ' + c.id);
-  }
-  assert.throws(() => inject(f.assets[0], 'tire', 1, 'ml'));
-  assert.ok(inject(f.assets[1], 'tire', 1, 'ml'));
-});
-test('Each truck delivers coal and returns to its starting bay', () => {
-  const f = newFleet(clear);
-  run(f, 90);
-  for (const a of f.assets) {
-    assert.ok(a.delivered > 0);
-    assert.ok(a.trips > 0);
-    assert.ok(a.log.some((e) => e.msg.startsWith('Unloaded')));
+      for (const c of a.channels)
+        if (c.id !== 'gap' || h.values.gap !== null)
+          assert.ok(Number.isFinite(h.values[c.id]), c.id);
+    assert.ok(Number.isFinite(forecast(a, 'coolant').next));
   }
 });
-test('A leak is local to a tyre. Forecast is based on readings, then warnings precede a hold', () => {
+test('An IMU heading perturbation reverses steering, then the actuator changes heading', () => {
+  const t = createSimulation('clear', clear).truck;
+  t.v = 32;
+  const dt = 1 / 60;
+  t.pose.a = 0.12;
+  const left = command(t, observe(t), dt, 727);
+  assert.equal(left.turn, 'Left');
+  move(t, left, dt);
+  assert.ok(t.pose.a < 0.12 && t.steer < 0 && t.steer > left.steer);
+  t.pose.a = -0.12;
+  assert.equal(command(t, observe(t), dt, 727).turn, 'Right');
+  t.gap = 95;
+  const stop = command(t, observe(t), dt, 727);
+  assert.equal(stop.target, 0);
+  assert.ok(stop.brake > 0 && stop.throttle === 0);
+});
+test('HT-01 stays parked while both following trucks unload, then resumes its trip', () => {
   const f = newFleet(clear),
-    [a, b] = f.assets;
-  const leak = inject(a, 'tire', 1, 'fl');
-  assert.equal(forecast(a, leak), null);
-  assert.equal(inject(a, 'tire', 1, 'fl'), undefined);
-  run(f, 4);
-  const first = forecast(a, leak);
-  assert.ok(first.slope < -1.7 && first.slope > -2.3);
-  assert.ok(first.eta > 10 && first.eta < 15);
-  assert.equal(a.level, 0);
-  run(f, 6);
-  assert.equal(a.level, 1);
-  assert.ok(a.values.fl < 87 && a.values.fr > 100 && a.values.flT > a.values.frT);
-  assert.equal(b.issues.length, 0);
-  assert.ok(a.values.speed < 9);
-  run(f, 11);
-  assert.equal(status(a), 'On hold');
-  assert.equal(a.values.speed, 0);
-  assert.ok(Math.abs(leak.crossed - leak.expected) < 1);
-  assert.equal(forecast(a, leak).eta, 0);
+    [first, ...others] = f.assets;
+  requestStop(first);
   run(f, 40);
-  assert.ok(f.assets.some((t) => t.waiting));
-  repair(a);
-  run(f, 3);
-  assert.ok(a.values.speed > 0);
-  assert.equal(a.completed.length, 1);
-  assert.ok(a.health === 100 && a.values.fl > 100);
-});
-test('Heat, hydraulics, brake and bearing faults trip and recover independently', () => {
-  for (const [type, key, sign] of [
-    ['heat', 'coolant', 1],
-    ['pump', 'hyd', -1],
-    ['brakes', 'brake', 1],
-    ['bearing', 'vib', 1],
-  ]) {
-    const f = newFleet(clear),
-      a = f.assets[0],
-      item = inject(a, type, 2);
-    run(f, 3);
-    assert.ok(forecast(a, item).slope * sign > 0);
-    run(f, 9);
-    assert.equal(item.level, 2);
-    assert.equal(a.values.speed, 0);
-    repair(a, key);
-    run(f, 0.2);
-    assert.equal(a.level, 0);
-    assert.equal(a.issues.length, 0);
+  const { x, y } = first.run.truck.pose;
+  assert.equal(first.run.truck.parked, true);
+  const trips = others.map((a) => a.trips),
+    tonnes = others.map((a) => a.delivered);
+  for (let i = 0; i < 6000; i++) {
+    advance(f);
+    for (const a of others) {
+      const p = a.run.truck.pose;
+      assert.ok(Math.hypot(p.x - x, p.y - y) > 54);
+    }
   }
+  assert.equal(first.values.speed, 0);
+  assert.equal(first.frame.action, 'Stop');
+  assert.equal(first.run.truck.pose.x, x);
+  assert.equal(first.run.truck.pose.y, y);
+  others.forEach((a, i) => assert.ok(a.trips > trips[i] && a.delivered > tonnes[i]));
+  requestStop(first);
+  run(f, 100);
+  assert.ok(first.trips > 0 && first.delivered > 0 && !first.run.truck.parked);
 });
-test('Front radar loss plus reduced LiDAR range requests a hold. A partial repair permits limited movement', () => {
-  const f = newFleet(clear),
-    a = f.assets[0];
-  const item = inject(a, 'radar');
-  run(f, 1);
-  assert.equal(a.level, 1);
-  assert.equal(a.values.radar, null);
-  assert.equal(a.values.radarD, null);
-  assert.equal(forecast(a, item), null);
-  assert.ok(!a.run.truck.scans.some((s) => s.key === 'radar'));
-  inject(a, 'dust');
-  run(f, 3);
-  assert.equal(a.values.visibility, 8.2);
-  assert.ok(a.values.lidar <= 8.2);
-  assert.equal(a.level, 2);
-  assert.equal(a.values.speed, 0);
-  repair(a, 'radar');
-  run(f, 2);
-  assert.equal(a.level, 1);
-  assert.ok(a.values.radar > 30);
-  assert.ok(a.values.speed > 0);
-  repair(a);
-  run(f, 0.4);
-  assert.equal(a.level, 0);
-  assert.equal(a.values.visibility, 28.2);
+test('Different branches do not count as a leader, with a gap check at the merge', () => {
+  const car = (edge, s, index) => ({ index, run: { truck: { route: [edge], s } } });
+  const a = car(edges[1], 200, 0),
+    b = car(edges[2], 335, 1);
+  assert.equal(separation(a, b), Infinity);
+  assert.equal(separation(b, a), Infinity);
+  a.run.truck.s = edges[1].len - 110;
+  b.run.truck.s = edges[2].len - 30;
+  assert.equal(separation(a, b), 80);
+  assert.equal(separation(b, a), Infinity);
 });
-test('CSV records 5 Hz fault labels, speed caps and blanks for offline sensors', () => {
+test('A parked truck yields when another truck is passing its bay', () => {
+  const bay = spurs[0];
+  const t = { route: [bay], s: bay.stop, parked: true };
+  const next = { route: [edges[1]], s: 184 };
+  const fleet = {
+    assets: [t, next].map((truck, index) => ({ index, p: { id: String(index) }, run: { truck } })),
+  };
+  dispatch(fleet);
+  assert.ok(t.mergeWait && t.parked);
+  assert.equal(next.gap, Infinity);
+  next.s = 390;
+  dispatch(fleet);
+  assert.ok(t.leaving && !t.parked);
+});
+test('Obstacle stop, bypass, loading and return are driven by live scans', () => {
   const f = newFleet(clear);
-  inject(f.assets[1], 'radar');
-  run(f, 1);
-  const lines = csv(f)
+  assert.ok(rock(f));
+  run(f, 116);
+  for (const a of f.assets) {
+    const h = a.history;
+    assert.ok(
+      h.some((r) => r.values.blocked === 1 && r.action === 'Brake' && r.values.speedRef === 0),
+    );
+    assert.ok(h.some((r) => r.values.blocked === 1 && r.action === 'Stop' && r.values.speed === 0));
+    assert.ok(h.some((r) => r.state === 'Bypass'));
+    assert.ok(h.some((r) => r.action === 'Left') && h.some((r) => r.action === 'Right'));
+    assert.ok(a.delivered > 0 && a.trips > 0);
+    assert.ok(h.every((r) => Math.abs(r.values.track) < 0.7));
+  }
+  assert.ok(rock(f));
+});
+test('No rock can be placed under a vehicle already on the main road', () => {
+  const f = newFleet(clear);
+  for (let i = 0; i < 6000 && !f.assets.some((a) => a.run.truck.route[0]?.name === 'main'); i++)
+    advance(f);
+  assert.equal(rock(f), false);
+  assert.equal(f.rock, false);
+});
+test('CSV matches the dictionary and contains controller decisions and feedback', () => {
+  const f = newFleet(clear);
+  const rows = csv(f)
     .split('\n')
     .map((row) => row.split(','));
-  const labels = lines[0];
-  assert.equal(lines.length, 316);
-  assert.ok(lines.every((r) => r.length === labels.length));
-  const row = lines.filter((r) => r[1] === 'HT-02').at(-1);
-  assert.equal(row[labels.indexOf('radar')], '');
-  assert.equal(row[labels.indexOf('fault_types')], 'radar');
-  assert.equal(row[labels.indexOf('fault_level')], '1');
+  const fields = readFileSync('docs/telemetry-dictionary.csv', 'utf8')
+    .trim()
+    .split('\n')
+    .slice(1)
+    .map((row) => row.split(',')[0]);
+  assert.deepEqual(rows[0], fields);
+  assert.ok(rows.every((r) => r.length === fields.length));
+  assert.equal(rows.length, 301);
+  for (const key of [
+    'turn',
+    'reason',
+    'command',
+    'steerRef',
+    'steer',
+    'speedRef',
+    'speed',
+    'lidar',
+    'radarD',
+  ])
+    assert.ok(fields.includes(key));
 });
-test('A rock ahead of the junction causes a bypass', () => {
-  const sim = createSimulation('clear', clear);
-  sim.toggleObstacle();
-  for (let j = 0; j < 900; j++) sim.step();
-  assert.equal(sim.truck.diverted, true);
-  const f = newFleet(clear);
-  rock(f);
-  assert.ok(f.assets.every((a) => a.run.scene.rock));
-  rock(f);
-  assert.ok(f.assets.every((a) => !a.run.scene.rock));
+
+test('The next control tick uses the previous measured response, even between CSV samples', () => {
+  const f = newFleet(clear),
+    a = f.assets[0];
+  const previous = a.values;
+  const rows = a.history.length;
+  advance(f);
+  assert.equal(a.history.length, rows);
+  assert.ok(Math.abs(a.values.imu - previous.heading) < 1e-9);
+  assert.ok(Math.abs(a.values.encoder - previous.speed) < 1e-9);
+  assert.ok(Math.abs((a.frame.obs.steer * 180) / Math.PI - previous.steer) < 1e-9);
+  assert.equal(a.frame.obs.evidence.central.radar, a.values.radarD);
+  assert.equal(a.frame.obs.evidence.central.front, a.values.lidar);
+  assert.equal(a.frame.target, Math.min(...Object.values(a.frame.limits)));
+  assert.equal(a.frame.dt, 1 / 60);
+});
+
+test('Brake input and speed override refer to the same scan and the log records the first tick', () => {
+  const f = newFleet(clear),
+    a = f.assets[2];
+  assert.ok(rock(f));
+  for (let i = 0; i < 20 * 60 && a.frame.action !== 'Brake'; i++) advance(f);
+  const c = a.frame;
+  assert.equal(c.action, 'Brake');
+  assert.equal(c.limiting, 'Obstacle');
+  assert.equal(a.log[0].time, f.time);
+  assert.match(a.log[0].msg, /Brake/);
+  assert.ok(c.obs.evidence.inPath && c.obs.range < c.obs.evidence.stopRange);
+  assert.ok(c.obs.evidence.candidates > 0);
+  assert.equal(a.values.speedRef, 0);
+  assert.ok(a.values.speed < a.values.encoder && a.values.speed > 0);
+  assert.equal(a.values.brakeCmd, 100);
 });

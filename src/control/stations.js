@@ -10,7 +10,31 @@ function travel(truck, next, note) {
   truck.state = 'drive';
   note('Target: ' + station[next]);
 }
+// An operator assignment owns the stop until an explicit release.
+// Finish the service once, then leave the payload and bed untouched.
+function finish(truck, next, note) {
+  if (truck.direct) {
+    truck.state = 'held';
+    note('Holding until release');
+  } else travel(truck, next, note);
+}
+export function resumeStation(truck, note) {
+  if (truck.state !== 'held') return;
+  const next = truck.cargo ? 'dump' : truck.target === 'dump' ? 'start' : 'load';
+  travel(truck, next, note);
+}
 export function park(truck, dt, note) {
+  if (truck.state === 'held') return;
+  if (
+    truck.direct &&
+    truck.wait === 0 &&
+    (truck.target === 'start' ||
+      (truck.target === 'dump' && truck.cargo === 0) ||
+      (truck.target === 'load' && truck.cargo === 1))
+  ) {
+    truck.state = 'held';
+    return;
+  }
   truck.wait += dt;
   if (truck.target === 'load') {
     const p = truck.pose,
@@ -32,7 +56,7 @@ export function park(truck, dt, note) {
     if (u >= 6) {
       truck.cargo = 1;
       note('Bucket clear');
-      travel(truck, 'dump', note);
+      finish(truck, 'dump', note);
     }
   } else if (truck.target === 'dump') {
     const q = truck.wait;
@@ -42,7 +66,7 @@ export function park(truck, dt, note) {
     truck.state = q < 3.3 ? 'tip' : 'lower';
     if (q >= 5) {
       note('Bed down · empty');
-      travel(truck, 'start', note);
+      finish(truck, 'start', note);
     }
   } else {
     truck.state = 'complete';

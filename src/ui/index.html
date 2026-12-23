@@ -1,69 +1,313 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Digital Twin · Fleet simulator</title><style>/*STYLE*/</style></head>
-<body>
-<header>
-<div class="brand"><svg viewBox="0 0 42 36" width="40" height="36" fill="currentColor"><path d="M0 31 15 5h7L7 31zm11 0L26 5l16 26H19l4-7h7l-4-7-8 14z"/></svg>Digital Twin</div>
-<nav><button data-tab="twin" class="active"><i data-i="box"></i>Digital twin</button><button data-tab="data"><i data-i="activity"></i>Telemetry</button><button data-tab="care"><i data-i="wrench"></i>Maintenance<span id="alerts"></span></button></nav>
-<div class="toolbar"><div id="stream"><b class="led"></b><span id="live">SIM LIVE</span><time id="time">00:00:20</time></div><button id="pause" aria-label="Pause simulation"><i data-i="pause"></i></button><button id="rate" title="Change simulation speed">1×</button><button id="restart" aria-label="Restart simulation" title="Restart simulation"><i data-i="restart"></i></button><button id="export" title="Download rolling fleet CSV" aria-label="Export CSV"><i data-i="download"></i><span>Export CSV</span></button></div>
-</header>
-<main>
-<aside class="fleet panel">
-<div class="heading"><h2><i data-i="truck"></i>Fleet</h2><span class="tag">03 units</span></div>
-<div id="units"></div>
-<div class="mapwrap">
-<div class="heading"><h2><i data-i="map"></i>Mine overview</h2><button class="icon" data-mode="mine" title="Open mine view"><i data-i="expand"></i></button></div>
-<button id="map" data-mode="mine" title="Open mine view"><canvas id="mini"></canvas></button>
-<div class="row footdata">Coal delivered<strong id="total"></strong></div>
-</div></aside>
-<section class="center">
-<section id="twin" class="page">
-<div class="viewport panel" id="stage">
-<canvas id="mesh" aria-label="Interactive 3D vehicle. Drag to rotate, scroll to zoom."></canvas>
-<div id="pins"></div>
-<div id="connector" hidden></div>
-<div id="tooltip"></div>
-<div class="vtop">
-<div><div class="titleline"><h1 id="unit"></h1><span id="state" class="pill"></span></div><div id="sub"></div></div>
-<div class="seg modes"><button data-mode="truck" class="active"><i data-i="box"></i>Inspect</button><button data-mode="mine"><i data-i="map"></i>Mine</button><button data-mode="follow"><i data-i="video"></i>Follow</button></div>
-</div>
-<div class="vbottom"><div id="hint"><i data-i="rotate"></i>Drag to rotate · Scroll to zoom</div><button id="rock" hidden></button>
-<div class="cam"><button id="pinswitch" title="Toggle sensor markers"><i data-i="locate"></i></button><button id="flip" title="View opposite side"><i data-i="flip"></i></button><button id="out" title="Zoom out"><i data-i="minus"></i></button><button id="in" title="Zoom in"><i data-i="plus"></i></button><button id="reset" title="Reset camera"><i data-i="focus"></i></button><button id="full" title="Full screen"><i data-i="expand"></i></button></div>
-</div>
-</div>
-<div id="metrics"></div>
-<div class="panel trace"><div class="row"><div class="trace-title"><span id="trace-icon"></span><div><h2 id="metric"></h2><span class="muted" id="source"></span></div></div><div id="reading"></div><button class="textbtn" data-tab="data">All channels<i data-i="arrow"></i></button></div><canvas id="chart"></canvas></div>
-</section>
-<section id="data" class="page panel" hidden>
-<div class="padded"><h1>Live telemetry</h1><p id="dataSub"></p>
-<div class="filters"><label><i data-i="search"></i><input type="search" id="search" placeholder="Find a channel" aria-label="Find a channel"></label><select id="group" aria-label="Channel group"></select></div></div>
-<div id="table"><table><thead><tr><th>Channel</th><th>Group</th><th>Reading</th><th>Last 30 s</th></tr></thead><tbody id="signals"></tbody></table></div>
-<div class="note">Select any row to pin its live chart in Digital twin.</div>
-</section>
-<section id="care" class="page" hidden>
-<div class="panel padded">
-<div class="row"><h1>Predictive maintenance</h1><span id="careStatus" class="pill"></span></div><p id="careSub"></p>
-<div class="summ" id="summary"></div></div>
-<div class="panel padded" id="prediction"></div>
-<div class="panel padded"><div class="row"><h2>Service queue</h2><span class="muted" id="count"></span></div><div id="service"></div></div>
-<div id="history" class="panel padded" hidden></div>
-</section>
-</section>
-<aside class="side">
-<div class="panel faults">
-<div class="heading"><h2><i data-i="bolt"></i>Fault injection</h2><span id="target" class="tag"></span></div>
-<div class="form"><label for="fault">Fault type</label><select id="fault"></select>
-<div id="wheels"><label for="wheel">Target wheel</label><select id="wheel"></select></div>
-<div id="rates"><label>Fault progression</label><div class="seg"><button data-rate=".5">Slow</button><button data-rate="1" class="active">Normal</button><button data-rate="2">Fast</button></div></div>
-<div id="effect"></div>
-<button id="inject" class="primary"><i data-i="bolt"></i>Inject fault</button>
-<div id="active" hidden></div>
-</div></div>
-<div class="panel events"><div class="heading"><h2><i data-i="log"></i>Event log</h2><span class="led"></span></div><div id="log"></div></div>
-</aside>
-</main>
-<footer><span><b></b>Underground coal mine · Shift A</span><span>Simulated data &nbsp; / &nbsp; 5 Hz telemetry &nbsp; / &nbsp; <span id="num"></span> fleet channels</span></footer>
-<dialog id="confirm"><h2>Restart the simulation?</h2><p>This clears fault history and telemetry for this session. Export your CSV first to keep the data.</p><form method="dialog"><button>Cancel</button><button id="yes" class="primary">Restart</button></form></dialog>
-<div id="notice" hidden></div>
-<div id="boot"><span>Digital Twin</span>Preparing 3D fleet…</div>
-<script>/*APP*/</script>
-</body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Digital Twin · Autonomous haulage</title>
+    <style>
+      /*STYLE*/
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 42 36" width="40" height="36" fill="currentColor">
+          <path d="M0 31 15 5h7L7 31zm11 0L26 5l16 26H19l4-7h7l-4-7-8 14z" /></svg
+        >Digital Twin
+      </div>
+      <nav>
+        <button data-tab="twin" class="active"><i data-i="box"></i>Dashboard</button
+        ><button data-tab="data"><i data-i="activity"></i>Telemetry</button
+        ><button data-tab="care"><i data-i="wrench"></i>Maintenance</button>
+      </nav>
+      <div class="toolbar">
+        <div id="stream">
+          <b class="led"></b><span id="live">SIM LIVE</span><time id="time">00:00:20</time>
+        </div>
+        <button id="pause" aria-label="Pause simulation"><i data-i="pause"></i></button
+        ><button id="rate" title="Change simulation speed">1×</button
+        ><button id="restart" aria-label="Restart simulation" title="Restart simulation">
+          <i data-i="restart"></i></button
+        ><button id="export" title="Download rolling fleet CSV" aria-label="Export CSV">
+          <i data-i="download"></i><span>Export CSV</span>
+        </button>
+      </div>
+    </header>
+    <main>
+      <aside class="fleet panel">
+        <div class="heading">
+          <h2><i data-i="truck"></i>Fleet</h2>
+          <span class="tag">03 units</span>
+        </div>
+        <div id="units"></div>
+        <div class="mapwrap">
+          <div class="heading">
+            <h2><i data-i="map"></i>Mine overview</h2>
+            <button class="icon" data-mode="mine" title="Open mine view">
+              <i data-i="expand"></i>
+            </button>
+          </div>
+          <button id="map" data-mode="mine" title="Open mine view">
+            <canvas id="mini"></canvas>
+          </button>
+          <div class="row footdata">Coal delivered<strong id="total"></strong></div>
+        </div>
+      </aside>
+      <section class="center">
+        <section id="twin" class="page">
+          <div class="viewport panel" id="stage">
+            <canvas
+              id="mesh"
+              aria-label="Interactive 3D vehicle. Drag to rotate, scroll to zoom."
+            ></canvas>
+            <div id="pins"></div>
+            <div id="connector" hidden></div>
+            <div id="tooltip"></div>
+            <div class="vtop">
+              <div>
+                <div class="titleline">
+                  <h1 id="unit"></h1>
+                  <span id="state" class="pill"></span>
+                </div>
+                <div id="sub"></div>
+              </div>
+              <div class="seg modes">
+                <button data-mode="truck" class="active"><i data-i="box"></i>Inspect</button
+                ><button data-mode="mine"><i data-i="map"></i>Mine</button
+                ><button data-mode="follow"><i data-i="video"></i>Follow</button>
+              </div>
+            </div>
+            <div class="vbottom">
+              <div id="hint"><i data-i="rotate"></i>Drag to rotate · Scroll to zoom</div>
+              <button id="rock" hidden></button>
+              <div class="cam">
+                <button id="pinswitch" title="Toggle sensor markers"><i data-i="locate"></i></button
+                ><button id="flip" title="View opposite side"><i data-i="flip"></i></button
+                ><button id="out" title="Zoom out"><i data-i="minus"></i></button
+                ><button id="in" title="Zoom in"><i data-i="plus"></i></button
+                ><button id="reset" title="Reset camera"><i data-i="focus"></i></button
+                ><button id="full" title="Full screen"><i data-i="expand"></i></button>
+              </div>
+            </div>
+          </div>
+          <div id="metrics"></div>
+        </section>
+        <section id="data" class="page panel" hidden>
+          <div class="padded">
+            <h1>Live telemetry</h1>
+            <p id="dataSub"></p>
+            <div class="filters">
+              <label
+                ><i data-i="search"></i
+                ><input
+                  type="search"
+                  id="search"
+                  placeholder="Find a channel"
+                  aria-label="Find a channel" /></label
+              ><select id="group" aria-label="Channel group"></select>
+            </div>
+          </div>
+          <div id="table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Channel</th>
+                  <th>Group</th>
+                  <th>Reading</th>
+                  <th>Last 30 s</th>
+                </tr>
+              </thead>
+              <tbody id="signals"></tbody>
+            </table>
+          </div>
+          <div class="note">Select any row to pin its live chart in Digital twin.</div>
+        </section>
+        <section id="care" class="page" hidden>
+          <div class="panel padded">
+            <div class="row">
+              <h1>Condition monitoring</h1>
+              <span id="careStatus" class="pill"></span>
+            </div>
+            <p id="careSub"></p>
+            <div class="summ" id="summary"></div>
+          </div>
+          <div class="panel padded" id="prediction"></div>
+          <div class="panel padded">
+            <div class="row">
+              <h2>Component readings</h2>
+              <span class="muted" id="count"></span>
+            </div>
+            <div id="service"></div>
+          </div>
+        </section>
+      </section>
+      <aside class="side">
+        <div class="panel trace">
+          <div class="row">
+            <div class="trace-title">
+              <span id="trace-icon"></span>
+              <div>
+                <h2 id="metric"></h2>
+                <span class="muted" id="source"></span>
+              </div>
+            </div>
+            <div id="reading"></div>
+            <button class="textbtn" data-tab="data" aria-label="All channels">
+              <i data-i="arrow"></i>
+            </button>
+          </div>
+          <canvas id="chart"></canvas>
+        </div>
+        <button id="parkTruck"></button>
+        <div class="panel events">
+          <div class="heading">
+            <h2><i data-i="log"></i>Event log</h2>
+            <span class="led"></span>
+          </div>
+          <div id="log"></div>
+        </div>
+      </aside>
+      <section class="panel loop" id="loop" aria-label="Live control loop">
+        <div class="loopTools">
+          <h2><i data-i="activity"></i>Control loop <span id="target" class="tag"></span></h2>
+          <div class="cycle" id="sample"></div>
+          <div id="dispatch">
+            <label for="destination"><i data-i="navigate"></i>Destination</label>
+            <select id="destination" aria-label="Truck destination">
+              <option value="">Choose stop</option>
+              <optgroup label="Parking bays">
+                <option value="north">North bay</option>
+                <option value="east">East bay</option>
+                <option value="south">South bay</option>
+                <option value="west">West bay</option>
+              </optgroup>
+              <optgroup label="Service stops">
+                <option value="load">Loading bay</option>
+                <option value="dump">Crusher</option>
+                <option value="start">Start bay</option>
+              </optgroup>
+            </select>
+            <button id="sendTruck" disabled>Send<i data-i="arrow"></i></button>
+            <button id="releaseTruck" hidden>Release<i data-i="play"></i></button>
+          </div>
+          <div class="stepTools">
+            <select id="catch" aria-label="Pause automatically on a decision">
+              <option value="">Pause on…</option>
+              <option>Left</option>
+              <option>Right</option>
+              <option>Straight</option>
+              <option>Brake</option>
+              <option>Stop</option>
+              <option>Slow</option>
+            </select>
+            <button id="step" title="Pause and advance the whole fleet by one control cycle">
+              <i data-i="go"></i>Next step
+            </button>
+            <button id="math" aria-expanded="false" aria-controls="equations">
+              <i data-i="chart"></i><span>Show maths</span>
+            </button>
+          </div>
+        </div>
+        <div class="stages">
+          <section class="stage inputs">
+            <h3><span>1</span>Inputs<i data-i="arrow"></i></h3>
+            <div
+              class="gpsRow"
+              title="Simulated coordinates from the virtual map. Select either coordinate to chart it."
+            >
+              <span>GPS (sim.)</span
+              ><button data-metric="gpsLat" aria-label="GPS latitude" id="gpsLat"></button>
+              <button data-metric="gpsLon" aria-label="GPS longitude" id="gpsLon"></button>
+            </div>
+            <button data-metric="remaining" id="goalInput">
+              <span id="goalMode">Goal</span><b id="activeGoal"></b>
+            </button>
+            <button data-metric="imu">IMU heading <b id="headingVal"></b></button>
+            <button data-metric="bearing">Route bearing <b id="bearingVal"></b></button>
+            <button data-metric="encoder">Speed sensor <b id="speedIn"></b></button>
+            <button data-metric="lidar">Front LiDAR <b id="frontVal"></b></button>
+            <button data-metric="radarD">Front radar <b id="radarVal"></b></button>
+            <button data-metric="gap">Fleet gap <b id="gapVal"></b></button>
+          </section>
+          <section class="stage process">
+            <h3><span>2</span>Controller calculations<i data-i="arrow"></i></h3>
+            <div class="rule">
+              <span>Route bearing − heading</span><strong id="headingEq"></strong>
+            </div>
+            <div id="turnRule"></div>
+            <div class="speedRule">
+              <div id="scanRule"></div>
+              <div id="limitRule"></div>
+              <strong id="effortRule"></strong>
+            </div>
+          </section>
+          <section class="stage outputs">
+            <h3><span>3</span>Commands<i data-i="arrow"></i></h3>
+            <div class="move" id="maneuver">
+              <span id="direction"></span><strong id="action"></strong>
+            </div>
+            <button data-metric="steerRef">Steering <b id="cmdSteer"></b></button>
+            <button data-metric="speedRef">Target speed <b id="cmdSpeed"></b></button>
+            <button class="actuator" data-metric="throttle">
+              Throttle<span><i id="powerMeter"></i></span><b id="powerVal"></b>
+            </button>
+            <button class="actuator" data-metric="brakeCmd">
+              Brake<span><i id="brakeMeter"></i></span><b id="brakeVal"></b>
+            </button>
+            <div id="why"></div>
+          </section>
+          <section class="stage response">
+            <h3><span>4</span>Measured feedback</h3>
+            <button data-metric="heading">New heading <b id="realHeading"></b></button>
+            <button data-metric="speed">New speed <b id="realSpeed"></b></button>
+            <button data-metric="steer">Wheel angle <b id="realSteer"></b></button>
+            <button data-metric="track">Path offset <b id="offsetVal"></b></button>
+            <div class="return">
+              <i data-i="restart"></i><span>Heading and speed feed the next control step.</span>
+            </div>
+          </section>
+        </div>
+        <div id="equations" hidden>
+          <div>
+            <h3>Scan comparison</h3>
+            <p id="detectMath"></p>
+          </div>
+          <div>
+            <h3>Steering angle</h3>
+            <p id="steerMath"></p>
+          </div>
+          <div>
+            <h3>Speed selection</h3>
+            <p id="speedMath"></p>
+          </div>
+          <div>
+            <h3>Acceleration and feedback</h3>
+            <p id="effortMath"></p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <span><b></b>Underground coal mine · Shift A</span
+      ><span
+        >Simulated data &nbsp; / &nbsp; 5 Hz telemetry &nbsp; / &nbsp; <span id="num"></span> fleet
+        channels</span
+      >
+    </footer>
+    <dialog id="confirm">
+      <h2>Restart the simulation?</h2>
+      <p>
+        This clears the event log and telemetry for this session. Export your CSV first to keep the
+        data.
+      </p>
+      <form method="dialog">
+        <button>Cancel</button><button id="yes" class="primary">Restart</button>
+      </form>
+    </dialog>
+    <div id="notice" hidden></div>
+    <div id="boot"><span>Digital Twin</span>Preparing 3D fleet…</div>
+    <script>
+      /*APP*/
+    </script>
+  </body>
+</html>

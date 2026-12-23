@@ -1,6 +1,19 @@
+import { bayOwner } from './engine/traffic.js';
+import { bayEdges, routeMetres } from './planning/destination.js';
+import { drawLoop } from './ui/control-loop.js';
 import { createRoadMask } from './world/road-mask.js';
-import { newFleet, advance, inject, repair, status, rock, csv } from './engine/fleet.js';
-import { wheelIds, wheels, faults, locations, clock, format } from './engine/catalog.js';
+import {
+  newFleet,
+  advance,
+  assignDestination,
+  releaseDestination,
+  destinationIssue,
+  requestStop,
+  status,
+  rock,
+  csv,
+} from './engine/fleet.js';
+import { wheels, locations, clock, format } from './engine/catalog.js';
 import { forecast } from './engine/forecast.js';
 import { studio } from './view/studio.js';
 import { chart, map } from './ui/charts.js';
@@ -11,11 +24,10 @@ installIcons();
 let dirty = true,
   paused = false,
   rate = 1,
-  intensity = 1,
   index = 0,
   tab = 'twin',
   mode = 'truck',
-  pinned = 'fl',
+  pinned = 'steer',
   hovered = '',
   hoverPos,
   markers = true;
@@ -23,8 +35,7 @@ let scene,
   anchors = [],
   toastTimer,
   serviceKey = '',
-  logKey = '',
-  activeKey = '';
+  logKey = '';
 function notify(msg) {
   $('notice').textContent = msg;
   $('notice').hidden = false;
@@ -39,13 +50,85 @@ let a = fleet.assets[0];
 const channel = (id, asset = a) => asset.channels.find((c) => c.id === id);
 const value = (id, values = a.values, asset = a) => {
   const c = channel(id, asset);
-  return format(c, values[id]) + (Number.isFinite(values[id]) ? ' <small>' + c.unit + '</small>' : '');
+  return (
+    format(c, values[id]) + (Number.isFinite(values[id]) ? ' <small>' + c.unit + '</small>' : '')
+  );
 };
-const classes = (f) => (!f ? 'ok' : f.level === 2 ? 'bad' : 'warn');
-const degree = (asset) => (asset.level === 2 ? 'bad' : asset.issues.length ? 'warn' : 'ok');
-const state = (asset) => (asset.level === 1 ? 'Speed limited' : status(asset));
+const degree = (asset) =>
+  asset.run.truck.parked || asset.run.truck.state === 'held' || asset.run.truck.block
+    ? 'warn'
+    : 'ok';
+const state = status;
 const option = (id, label) => '<option value="' + id + '">' + label + '</option>';
-const metricList = ['speed', 'payload', 'fuel', 'health'];
+const stations = {
+  LOAD: 'load',
+  CRUSHER: 'dump',
+  START: 'start',
+  NORTH: 'north',
+  EAST: 'east',
+  SOUTH: 'south',
+  WEST: 'west',
+};
+function drawDispatch() {
+  const select = $('destination');
+  const goal = a.pending || a.mission;
+  const locked = !!goal || a.request;
+  const t = a.run.truck;
+  const merging = t.leaving || t.mergeWait;
+  const selected = goal || (a.request ? t.route[0]?.bay?.toLowerCase() : a.draft) || '';
+  const placeholder = a.request ? 'Next free bay' : merging ? 'Rejoining…' : 'Choose stop';
+  if (select.options[0].textContent !== placeholder) select.options[0].textContent = placeholder;
+  for (const opt of select.options) {
+    const edge = bayEdges[opt.value];
+    if (!edge) continue;
+    const owner = bayOwner(fleet, edge);
+    const busy = owner && owner !== a;
+    const closed = edge.name === 'main' && fleet.rock;
+    const label = locations[opt.value] + (busy ? ' · ' + owner.p.id : closed ? ' · Closed' : '');
+    if (opt.textContent !== label) opt.textContent = label;
+    opt.disabled = !!busy || closed;
+  }
+  if (select.value !== selected) select.value = selected;
+  select.disabled = locked || !!merging;
+  $('sendTruck').hidden = locked;
+  $('releaseTruck').hidden = !locked;
+  $('releaseTruck').title = 'Release ' + a.p.id + ' to automatic hauling';
+  const issue = selected && destinationIssue(a, selected);
+  $('sendTruck').disabled = !selected || !!issue;
+  $('sendTruck').title = issue || 'Send ' + a.p.id + ' and hold until release';
+}
+function chooseDestination(destination) {
+  a.draft = destination;
+  drawDispatch();
+  if (!destination) return;
+  const where = locations[destination];
+  notify(
+    bayEdges[destination]
+      ? 'Send ' + a.p.id + ' to ' + where + ' and hold until release.'
+      : where + ' is a shared stop. Other trucks may wait until release.',
+  );
+}
+function sendTruck() {
+  const goal = $('destination').value;
+  if (!goal) return;
+  const issue = destinationIssue(a, goal);
+  if (issue) return notify(issue);
+  const result = assignDestination(a, goal);
+  dirty = true;
+  notify(
+    a.p.id + ' → ' + locations[goal] + ' · ' + result + (paused ? ' · Simulation paused' : ''),
+  );
+  drawAll();
+}
+$('releaseTruck').onclick = () => {
+  if (!releaseDestination(a)) return;
+  dirty = true;
+  notify(a.p.id + ' released · Auto haul' + (paused ? ' · Simulation paused' : ''));
+  drawAll();
+};
+$('sendTruck').onclick = sendTruck;
+$('destination').onchange = (e) => chooseDestination(e.target.value);
+const metricList = ['speed', 'steer', 'payload', 'fuel'];
 function setup() {
   scene = studio($('mesh'), fleet.assets, roadAt, {
     fleet,
@@ -74,39 +157,35 @@ function setup() {
         id +
         '"><span>' +
         icon(id) +
-        { speed: 'Speed', payload: 'Payload', fuel: 'Fuel level', health: 'Health' }[id] +
+        { speed: 'Speed', payload: 'Payload', fuel: 'Fuel level', steer: 'Steering' }[id] +
         '</span><div></div><canvas></canvas></button>',
     )
-    .join('');
-  $('fault').innerHTML = Object.entries(faults)
-    .map(([key, f]) => option(key, f.name))
     .join('');
   $('group').innerHTML =
     option('', 'All groups') +
     [...new Set(a.channels.map((c) => c.group))].map((g) => option(g, g)).join('');
   $('num').textContent = fleet.assets.reduce((n, b) => n + b.channels.length, 0);
   select(0);
+  view('mine');
   $('boot').remove();
 }
 function select(i) {
-  const changed = index !== i;
   index = i;
   a = fleet.assets[i];
+
+  dirty = true;
   $('unit').textContent = $('target').textContent = a.p.id;
   $('sub').textContent = a.p.name + '  ·  ' + a.p.cap + ' t capacity';
-  $('wheel').innerHTML = wheelIds(a.p)
-    .map((id) => option(id, wheels[id]))
-    .join('');
-  if (!channel(pinned) || changed) pinned = 'fl';
-  serviceKey = logKey = activeKey = '';
+  if (!channel(pinned)) pinned = 'steer';
+  serviceKey = logKey = '';
   hovered = '';
   scene.set(index, mode);
   if (tab === 'data') makeRows();
-  updateForm();
   drawAll();
 }
 function switchTab(id) {
   tab = id;
+  document.querySelector('main').classList.toggle('dashboard', id === 'twin');
   all('.page').forEach((p) => (p.hidden = p.id !== id));
   all('nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
   if (id === 'data') makeRows();
@@ -128,6 +207,12 @@ function view(m) {
   switchTab('twin');
 }
 function pin(id) {
+  if (Object.hasOwn(stations, id)) {
+    const issue = destinationIssue(a, stations[id]);
+    if (issue) return notify(issue);
+    chooseDestination(stations[id]);
+    return;
+  }
   if (id.startsWith('truck')) {
     select(Number(id[5]));
     return;
@@ -135,14 +220,6 @@ function pin(id) {
   if (!channel(id)) return;
   pinned = id;
   hovered = '';
-  if (wheels[id]) {
-    $('fault').value = 'tire';
-    $('wheel').value = id;
-  } else {
-    const type = Object.keys(faults).find((k) => faults[k].key === id);
-    if (type) $('fault').value = type;
-  }
-  updateForm();
   dirty = true;
   switchTab('twin');
 }
@@ -185,7 +262,7 @@ function tipData(id) {
     second
       ? (wheels[id] ? 'Temperature' : channel(second).name) + ' ' + value(second)
       : channel(id).group,
-    classes(a.issues.find((f) => f.key === id)),
+    'ok',
   ];
 }
 function tooltip() {
@@ -247,7 +324,11 @@ function drawScene() {
     .draw()
     .filter(
       (p) =>
-        p.visible && p.x > 0 && p.x < $('stage').clientWidth && p.y > 0 && p.y < $('stage').clientHeight,
+        p.visible &&
+        p.x > 0 &&
+        p.x < $('stage').clientWidth &&
+        p.y > 0 &&
+        p.y < $('stage').clientHeight,
     );
   const used = new Set();
   if (markers)
@@ -264,13 +345,32 @@ function drawScene() {
         el.onclick = () => pin(id);
         $('pins').append(el);
       }
-      const truck = id.startsWith('truck'),
-        f = a.issues.find((f) => f.key === id);
+      const truck = id.startsWith('truck');
       el.className =
         (pt.label ? (truck ? 'flag' : 'station') : 'spot') +
         ' ' +
         (id === pinned || id === 'truck' + index ? 'chosen ' : '') +
-        (f ? classes(f) : truck ? degree(fleet.assets[Number(id[5])]) : id === 'rock' ? 'bad' : '');
+        (truck ? degree(fleet.assets[Number(id[5])]) : id === 'rock' ? 'bad' : '');
+      if (Object.hasOwn(stations, id)) {
+        el.classList.add('selectGoal');
+        el.classList.toggle(
+          'activeGoal',
+          stations[id] === (a.pending || a.mission || a.run.truck.target),
+        );
+        if (bayEdges[stations[id]]) {
+          el.classList.add('bayPin');
+          const dx = pt.stand.x - x,
+            dy = pt.stand.y - y;
+          el.style.setProperty('--line-angle', Math.atan2(dy, dx) + 'rad');
+          el.style.setProperty('--line-length', Math.hypot(dx, dy) + 'px');
+          el.style.setProperty('--line-start', Math.abs(dx) > Math.abs(dy) ? '34px' : '10px');
+          const owner = bayOwner(fleet, bayEdges[stations[id]]);
+          el.classList.toggle('reserved', !!owner && owner !== a);
+        }
+        el.title =
+          destinationIssue(a, stations[id]) ||
+          'Choose ' + locations[stations[id]] + ' for ' + a.p.id;
+      }
       el.style.left = x + 'px';
       el.style.top = y + 'px';
       used.add(el);
@@ -279,55 +379,22 @@ function drawScene() {
   tooltip();
   dirty = false;
 }
-function updateForm() {
-  const type = $('fault').value,
-    spec = faults[type];
-  $('wheels').hidden = type !== 'tire';
-  $('rates').hidden = !spec.rate;
-  $('effect').textContent = spec.desc;
-  const exists = a.issues.some((f) => f.key === (type === 'tire' ? $('wheel').value : spec.key));
-  $('inject').disabled = exists;
-  $('inject').innerHTML = icon(exists ? 'ok' : 'bolt') + (exists ? 'Fault active' : 'Inject fault');
-}
-function drawFaults() {
-  const first = a.issues.find((f) => f.key === pinned) || a.issues.at(-1);
-  $('active').hidden = !first;
-  $('alerts').textContent = fleet.assets.reduce((s, b) => s + b.issues.length, 0) || '';
-  const key = a.p.id + a.issues.map((f) => f.key + f.level).join() + first?.key;
-  if (key !== activeKey) {
-    activeKey = key;
-    updateForm();
-    $('active').innerHTML = first
-      ? '<div class="row"><strong class="' +
-        degree(a) +
-        '">' +
-        a.issues.length +
-        ' active · ' +
-        (a.level === 2 ? 'Stop requested' : a.level === 1 ? 'Speed limited' : 'Monitoring') +
-        '</strong><button class="textbtn" data-tab="care">Details ' +
-        icon('arrow') +
-        '</button></div><div id="estimate"></div><button id="fix" data-fix="all">' +
-        icon('wrench') +
-        'Restore ' +
-        a.p.id +
-        '</button>'
-      : '';
-  }
-  if (first) {
-    const est = forecast(a, first);
-    $('estimate').innerHTML =
-      first.name +
-      ' · ' +
-      (!first.rate
-        ? a.level === 2
-          ? 'Dual loss'
-          : 'Degraded'
-        : first.level === 2
-          ? 'Limit reached'
-          : est?.eta
-            ? '~' + est.eta.toFixed(1) + ' s to limit'
-            : 'Estimating…');
-  }
+function drawController() {
+  const t = a.run.truck;
+  drawLoop(a, fleet, paused);
+  drawDispatch();
+  const btn = $('parkTruck');
+  const locked = !!(a.pending || a.mission || a.request);
+  btn.disabled = !locked && !!(t.leaving || t.mergeWait);
+  const label = locked
+    ? 'Release ' + a.p.id
+    : t.leaving
+      ? 'Rejoining road'
+      : t.mergeWait
+        ? 'Waiting to merge'
+        : 'Stop ' + a.p.id + ' at next bay';
+  btn.classList.toggle('release', locked);
+  if (btn.textContent !== label) btn.innerHTML = icon(locked ? 'play' : 'park') + label;
   const newKey = a.p.id + a.log[0].time + a.log[0].msg + a.log.length;
   if (logKey !== newKey) {
     logKey = newKey;
@@ -354,53 +421,69 @@ function drawFleet() {
     const b = fleet.assets[i];
     el.className = 'asset ' + (i === index ? 'current ' : '') + degree(b);
     el.querySelector('.unitState').innerHTML = '<b class="led"></b>' + state(b);
+    const mission = b.pending || b.mission;
+    el.querySelector('.unitType').textContent = mission
+      ? (b.pending ? 'Queued → ' : b.arrival ? 'At ' : 'Going to ') + locations[mission]
+      : b.p.name;
+    el.title = b.p.name + ' · ' + locations[mission || b.run.truck.target];
     el.querySelector('.capacity').innerHTML =
       'Payload <strong>' + b.values.payload.toFixed(1) + ' / ' + b.p.cap + ' t</strong>';
     el.querySelector('.bar b').style.width = b.values.util + '%';
   });
   map($('mini'), fleet, index);
 }
+function routeLabel(asset) {
+  const { pending, mission, arrival, request } = asset;
+  const t = asset.run.truck;
+  if (pending) return 'After service · ' + locations[pending];
+  if (arrival) return locations[mission] + ' · Awaiting release';
+  if (t.mergeWait) return 'Waiting to rejoin · ' + locations[t.target];
+  if (request && !t.route[0]?.bay) return 'Stop · Next free bay';
+  if (t.parked) return t.route[0].bay + ' bay · Awaiting release';
+  const dest = request ? t.route[0].bay + ' bay' : locations[t.target];
+  const distance = t.route.length ? ' · ' + routeMetres(t).toFixed(1) + ' m' : '';
+  return (mission || request ? 'Assigned · ' : 'Auto · ') + dest + distance;
+}
 function drawTwin() {
   $('sub').textContent =
-    mode === 'truck'
-      ? a.p.name + '  ·  ' + a.p.cap + ' t capacity'
-      : 'Target · ' + locations[a.run.truck.target] + '  /  ' + status(a);
+    mode === 'truck' ? a.p.name + '  ·  ' + a.p.cap + ' t capacity' : routeLabel(a);
   $('state').textContent = state(a);
   $('state').className = 'pill ' + degree(a);
   $('rock').innerHTML = icon('rock') + (fleet.rock ? 'Clear rock' : 'Block main lane');
-  for (const el of all('[data-metric]')) {
-    const id = el.dataset.metric,
-      health = id === 'health';
-    el.querySelector('div').innerHTML = health ? a.health + ' <small>%</small>' : value(id);
+  for (const el of all('#metrics [data-metric]')) {
+    const id = el.dataset.metric;
+    el.querySelector('div').innerHTML = value(id);
     const canvas = el.querySelector('canvas');
-    if (health) {
-      canvas.hidden = true;
-      el.querySelector('div').className = degree(a);
-    } else
-      chart(
-        canvas,
-        a,
-        id,
-        true,
-        null,
-        id === 'fuel' ? '#50e0b4' : id === 'payload' ? '#ffbc36' : '#57caff',
-      );
+    chart(
+      canvas,
+      a,
+      id,
+      true,
+      id === 'fuel' ? '#50e0b4' : id === 'payload' ? '#ffbc36' : '#57caff',
+    );
   }
+  tooltip();
+}
+function drawChart() {
   const c = channel(pinned);
   $('trace-icon').innerHTML = icon(wheels[pinned] ? 'tire' : 'chart');
   $('metric').textContent = c.name;
   $('source').textContent = a.p.id + '  /  ' + c.group + '  ·  5 Hz';
   $('reading').innerHTML = value(pinned);
-  $('reading').className = a.issues.some((f) => f.key === pinned) ? degree(a) : '';
+  if (pinned === 'steer' || pinned === 'speed') {
+    $('source').innerHTML =
+      a.p.id +
+      ' &nbsp; <span class="info">Actual</span> / <span class="warn">Command</span> · 5 Hz';
+  }
   chart($('chart'), a, pinned);
-  tooltip();
 }
 function makeRows() {
   const q = $('search').value.toLowerCase().trim(),
     group = $('group').value;
   const rows = a.channels.filter(
     (c) =>
-      (!group || c.group === group) && (c.name + ' ' + c.unit + ' ' + c.group).toLowerCase().includes(q),
+      (!group || c.group === group) &&
+      (c.name + ' ' + c.unit + ' ' + c.group).toLowerCase().includes(q),
   );
   $('dataSub').textContent =
     a.p.id + ' · ' + rows.length + ' of ' + a.channels.length + ' channels · 5 samples per second';
@@ -424,10 +507,6 @@ function drawRows() {
   const box = $('table').getBoundingClientRect();
   for (const row of all('[data-channel]')) {
     const id = row.dataset.channel;
-    const f = a.issues.find(
-      (f) => f.key === id || f.key + 'T' === id || (id === 'radarD' && f.type === 'radar'),
-    );
-    row.className = f ? classes(f) : '';
     row.cells[2].innerHTML = value(id);
     const r = row.getBoundingClientRect();
     if (r.bottom >= box.top && r.top <= box.bottom) chart(row.querySelector('canvas'), a, id, true);
@@ -435,100 +514,52 @@ function drawRows() {
 }
 const stat = (title, val) => '<div><span>' + title + '</span><strong>' + val + '</strong></div>';
 function drawCare() {
-  const f = a.issues.find((f) => f.key === pinned) || a.issues[0];
-  const id = f?.key || 'coolant',
-    estimate = f ? forecast(a, f) : null;
-  $('careStatus').textContent = f
-    ? a.level === 2
-      ? 'Hold'
-      : a.level
-        ? 'Degraded'
-        : 'Watch'
-    : 'Healthy';
-  $('careStatus').className = 'pill ' + degree(a);
+  const list = ['coolant', 'brake', 'vib', 'hyd', 'fl', 'fr', 'ml', 'mr', 'rl', 'rr'].filter((k) =>
+    channel(k),
+  );
+  const id = list.includes(pinned) ? pinned : 'coolant';
+  $('careStatus').textContent = 'Simulated';
+  $('careStatus').className = 'pill ok';
   $('careSub').textContent = a.p.id + ' · ' + a.p.name + ' · ' + state(a);
   $('summary').innerHTML =
-    stat('Health index', a.health + '%') +
-    stat('Active faults', a.issues.length) +
-    stat('Hold time', a.down.toFixed(1) + ' s') +
-    stat('Delivered', a.delivered.toFixed(1) + ' t');
-  const key = a.p.id + id + a.issues.map((i) => i.key + i.level).join();
-  if (key !== serviceKey) {
-    serviceKey = key;
+    stat('Trips', a.trips) +
+    stat('Delivered', a.delivered.toFixed(1) + ' t') +
+    stat('Travel', value('distance')) +
+    stat('Fuel', value('fuel'));
+  if (serviceKey !== id + a.p.id) {
+    serviceKey = id + a.p.id;
     $('prediction').innerHTML =
-      '<div class="row"><h2>' +
-      icon('activity') +
+      '<h2>' +
+      icon('chart') +
       channel(id).name +
-      '</h2><strong id="eta"></strong></div><div class="summ" id="compare"></div><canvas id="pred"></canvas><div id="explain"></div>';
-    $('count').textContent = a.issues.length + ' open';
-    $('history').hidden = !a.completed.length;
-    $('history').innerHTML =
-      '<h2>Recent repairs</h2>' +
-      a.completed
-        .slice(0, 5)
-        .map(
-          (i) =>
-            '<article class="ok"><div><strong>' +
-            i.name +
-            '</strong><p>Restored after ' +
-            (i.end - i.start).toFixed(1) +
-            ' s' +
-            (i.expected && i.crossed
-              ? ' · First forecast error ' + Math.abs(i.expected - i.crossed).toFixed(1) + ' s'
-              : '') +
-            '</p></div><time>' +
-            clock(i.end) +
-            '</time></article>',
-        )
-        .join('');
-    $('service').innerHTML =
-      a.issues
-        .map(
-          (i) =>
-            '<article class="' +
-            classes(i) +
-            '"><div><button data-probe="' +
-            i.key +
-            '">' +
-            i.name +
-            ' ' +
-            icon('next') +
-            '</button><p>' +
-            i.service +
-            '</p></div><button class="repair" data-fix="' +
-            i.key +
-            '">Repair</button></article>',
-        )
-        .join('') ||
-      '<p>' + icon('ok') + ' No active faults. Inject a fault to inspect its impact here.</p>';
+      '</h2><div class="summ" id="compare"></div><canvas id="pred"></canvas><div id="explain">The 5-second estimate extends the last 8 seconds of simulated readings using a linear fit.</div>';
+    $('service').innerHTML = list
+      .map(
+        (k) =>
+          '<article><button data-probe="' +
+          k +
+          '">' +
+          channel(k).name +
+          icon('next') +
+          '</button><strong id="condition-' +
+          k +
+          '"></strong></article>',
+      )
+      .join('');
   }
-  $('eta').textContent = !f
-    ? 'Baseline'
-    : !f.rate
-      ? 'Signal fault'
-      : f.level === 2
-        ? 'Limit reached'
-        : estimate?.eta
-          ? '~' + estimate.eta.toFixed(1) + ' s to limit'
-          : 'Fitting trend…';
-  $('eta').className = classes(f);
+  for (const k of list) $('condition-' + k).innerHTML = value(k);
+  const fit = forecast(a, id);
   $('compare').innerHTML =
-    stat('Before', f ? value(id, f.before) : '—') +
     stat('Current', value(id)) +
-    stat('Stop limit', f?.rate ? value(id, { [id]: f.threshold }) : '—') +
-    stat('Speed cap', (a.limit * 0.36).toFixed(1) + ' km/h');
-  chart($('pred'), a, id, false, estimate);
-  $('explain').textContent = !f
-    ? 'Trend estimates appear after two seconds of readings from a progressive fault.'
-    : !f.rate
-      ? 'An abrupt sensor failure has no gradual trend. ' + f.desc
-      : f.level === 2
-        ? 'The reading crossed the simulated stop limit. Repair the fault to restore this component.'
-        : 'The dashed line projects the last 8 s of available fault readings using linear regression. Times are simulated.';
+    stat('Minimum · 8 s', value(id, { [id]: fit.min })) +
+    stat('Maximum · 8 s', value(id, { [id]: fit.max })) +
+    stat('Estimate · +5 s', value(id, { [id]: fit.next }));
+  chart($('pred'), a, id);
 }
 function drawAll() {
   drawFleet();
-  drawFaults();
+  drawController();
+  drawChart();
   if (tab === 'data') drawRows();
   else if (tab === 'care') drawCare();
   else {
@@ -543,47 +574,59 @@ document.addEventListener('click', (e) => {
   if (d.truck !== undefined) select(Number(d.truck));
   if (d.tab) switchTab(d.tab);
   if (d.mode) view(d.mode);
-  if (d.rate) {
-    intensity = Number(d.rate);
-    all('[data-rate]').forEach((b) => b.classList.toggle('active', b === el));
-  }
   if (d.channel || el.closest('tr[data-channel]')) pin(el.closest('tr').dataset.channel);
-  if (d.metric) d.metric === 'health' ? switchTab('care') : pin(d.metric);
+  if (d.metric) pin(d.metric);
   if (d.probe) {
     pinned = d.probe;
     drawCare();
   }
-  if (d.fix) {
-    repair(a, d.fix === 'all' ? null : d.fix);
-    dirty = true;
-    drawAll();
-    notify(a.p.id + ' · Simulated repair complete');
-  }
 });
-$('fault').onchange = $('wheel').onchange = updateForm;
-$('inject').onclick = () => {
-  const f = inject(a, $('fault').value, intensity, $('wheel').value);
-  if (!f) return;
-  pinned = f.key;
-  dirty = true;
-  hovered = '';
+$('parkTruck').onclick = () => {
+  if (a.mission || a.pending || a.request) return $('releaseTruck').click();
+  requestStop(a);
   drawAll();
-  notify(a.p.id + ' · ' + f.name + (paused ? ' · Resume to see changes' : ''));
+  if (paused) notify('Resume the simulation to run the command');
+};
+$('math').onclick = () => {
+  const reveal = $('equations').hidden;
+  $('equations').hidden = !reveal;
+  $('math').setAttribute('aria-expanded', String(reveal));
+  $('math').querySelector('span').textContent = reveal ? 'Hide maths' : 'Show maths';
+  drawController();
+  if (reveal) $('equations').scrollIntoView({ block: 'nearest' });
 };
 $('rock').onclick = () => {
-  rock(fleet);
+  if (!rock(fleet))
+    notify(
+      bayOwner(fleet, bayEdges.south)
+        ? 'South bay is reserved. Keep its approach clear.'
+        : 'Truck on the main approach. Wait for the lane to clear.',
+    );
   dirty = true;
   drawAll();
 };
 $('search').oninput = $('group').onchange = makeRows;
 $('table').onscroll = drawRows;
-$('pause').onclick = () => {
-  paused = !paused;
+function pause(value) {
+  paused = value;
+  dirty = true;
+  buffer = 0;
   $('pause').innerHTML = icon(paused ? 'play' : 'pause');
   $('pause').setAttribute('aria-label', paused ? 'Resume simulation' : 'Pause simulation');
   $('stream').classList.toggle('paused', paused);
   $('live').textContent = paused ? 'PAUSED' : 'SIM LIVE';
   drawAll();
+}
+$('pause').onclick = () => pause(!paused);
+$('step').onclick = () => {
+  $('catch').value = '';
+  if (!paused) pause(true);
+  advance(fleet);
+  dirty = true;
+  drawAll();
+};
+$('catch').onchange = () => {
+  if ($('catch').value && paused) pause(false);
 };
 $('rate').onclick = () => {
   rate = rate === 4 ? 1 : rate * 2;
@@ -635,6 +678,11 @@ function tick(t) {
     while (buffer >= 1) {
       advance(fleet);
       buffer--;
+      if ($('catch').value === a.frame.action) {
+        $('catch').value = '';
+        pause(true);
+        break;
+      }
     }
   }
   if (tab === 'twin' && (dirty || (!paused && t - render > (scene.soft ? 100 : 33)))) {

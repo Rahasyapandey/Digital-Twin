@@ -2,7 +2,7 @@ import * as T from 'three';
 import { buildMine } from '../scene3d/models/mine.js';
 import { excavator } from '../scene3d/models/excavator.js';
 import { meshData, resetMesh } from '../scene3d/geometry.js';
-import { edges } from '../world/route-map.js';
+import { edges, spurs } from '../world/route-map.js';
 const point = (x, y, h = 0) => new T.Vector3((x - 600) / 10, h, (y - 380) / 10);
 function convert(data) {
   const pos = [],
@@ -16,7 +16,8 @@ function convert(data) {
         h = data[j + 2];
       pos.push((x - 600) / 10, h / 10, (z - 380) / 10);
       if (kind === 2) {
-        const k = 0.38 + data[j + 3] + 0.14 * Math.sin(h * 0.45 + x * 0.03) + 0.04 * Math.sin(0.9 * z);
+        const k =
+          0.38 + data[j + 3] + 0.14 * Math.sin(h * 0.45 + x * 0.03) + 0.04 * Math.sin(0.9 * z);
         const a = h >= 65 ? 0.11 : 0.3;
         col.push(k * a, k * a * 1.31, k * a * 1.53);
       } else if (kind === 1) {
@@ -50,14 +51,15 @@ export function mineWorld(roadAt) {
   );
   rock.position.copy(point(531, 574, 1));
   group.add(rock);
-  const routes = edges.map((e) => {
+  const routes = [...edges, ...spurs].map((e) => {
     const path = new T.CatmullRomCurve3(e.pts.map((p) => point(p.x, p.y, 0.116)));
     const mesh = new T.Mesh(
       new T.TubeGeometry(path, 100, 0.095, 4, false),
       new T.MeshBasicMaterial({ color: 0x3ef9e4 }),
     );
     group.add(mesh);
-    return { e, mesh };
+    const stopCount = e.bay ? Math.round((100 * e.stop) / e.len) * 4 * 6 : Infinity;
+    return { e, mesh, stopCount };
   });
   const rays = new T.LineSegments(
     new T.BufferGeometry(),
@@ -75,15 +77,24 @@ export function mineWorld(roadAt) {
       loader.geometry = convert(meshData());
     }
     rock.visible = fleet.rock;
-    for (const { e, mesh } of routes) mesh.visible = active.run.truck.route.includes(e);
+    const truck = active.run.truck;
+    for (const { e, mesh, stopCount } of routes) {
+      mesh.visible = truck.route.includes(e);
+      mesh.geometry.setDrawRange(0, truck.leaving ? Infinity : stopCount);
+    }
     const pos = [],
       colors = [];
     for (const scan of active.run.truck.scans) {
-      const c = new T.Color(scan.key === 'radar' ? 0xffbb27 : scan.key === 'rear' ? 0x8fbcff : 0x3af9ec);
+      const c = new T.Color(
+        scan.key === 'radar' ? 0xffbb27 : scan.key === 'rear' ? 0x8fbcff : 0x3af9ec,
+      );
       scan.rays.forEach((r, i) => {
         if (i % 5 !== 0) return;
         const ray = r.hazard ? new T.Color(0xff4121) : c;
-        pos.push(...point(scan.src.x, scan.src.y, 1.3).toArray(), ...point(r.x, r.y, 1.3).toArray());
+        pos.push(
+          ...point(scan.src.x, scan.src.y, 1.3).toArray(),
+          ...point(r.x, r.y, 1.3).toArray(),
+        );
         colors.push(...ray.toArray(), ...ray.toArray());
       });
     }

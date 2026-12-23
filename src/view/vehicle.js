@@ -10,7 +10,11 @@ function material(c) {
   if (!materials.has(c))
     materials.set(
       c,
-      new T.MeshStandardMaterial({ color: c, metalness: c === 0x809097 ? 0.66 : 0.15, roughness: 0.63 }),
+      new T.MeshStandardMaterial({
+        color: c,
+        metalness: c === 0x809097 ? 0.66 : 0.15,
+        roughness: 0.63,
+      }),
     );
   return materials.get(c);
 }
@@ -129,7 +133,8 @@ export function vehicle(profile) {
       root.add(group);
       parent = group;
       cylinder(0, 0, 0, R * 0.96, 0.75, tyre, 'z', 40);
-      for (const z of [-0.32, 0.32]) mesh(new T.TorusGeometry(R * 0.7, R * 0.22, 9, 36), 0, 0, z, tyre);
+      for (const z of [-0.32, 0.32])
+        mesh(new T.TorusGeometry(R * 0.7, R * 0.22, 9, 36), 0, 0, z, tyre);
       for (let i = 0; i < 28; i++) {
         const a = (i * PI) / 14;
         for (const side of [-1, 1]) {
@@ -201,7 +206,8 @@ export function vehicle(profile) {
       box(front - 0.04, 1.14, s * (1.09 + j * 0.31), 0.035, 0.055, 0.23, amber);
     }
     for (let j = 0; j < 3; j++)
-      box(front - 0.043, 1.248, s * (0.49 + 0.146 * j), 0.022, 0.295, 0.062, amber).rotation.x = 0.5;
+      box(front - 0.043, 1.248, s * (0.49 + 0.146 * j), 0.022, 0.295, 0.062, amber).rotation.x =
+        0.5;
   }
   part = 'coolant';
   box(front + 0.08, 1.93, 0, 0.12, 0.91, 2.04, black, 0.02);
@@ -245,7 +251,8 @@ export function vehicle(profile) {
   part = 'rpm';
   if (!art) {
     box(-2.31, deck + 0.37, -0.783, 2.01, 0.775, 1.14, paint, 0.044);
-    for (let i = 0; i < 8; i++) box(-2.98 + i * 0.204, deck + 0.37, -1.36, 0.098, 0.49, 0.045, black);
+    for (let i = 0; i < 8; i++)
+      box(-2.98 + i * 0.204, deck + 0.37, -1.36, 0.098, 0.49, 0.045, black);
     box(-2.45, deck + 0.76, -0.8, 1.2, 0.035, 0.69, metal);
   }
   const exhaustX = art ? -1.05 : -1.36;
@@ -263,7 +270,8 @@ export function vehicle(profile) {
         rod([x, deck, 1.8 * s], [x, deck + 0.66, 1.8 * s], 0.034, amber);
       for (const y of [deck + 0.33, deck + 0.66])
         rod([-3.71, y, s * 1.8], [-1.29, y, s * 1.8], 0.032, amber);
-      for (const z of [0.17, 1.75]) rod([-3.72, deck, z * s], [-3.72, deck + 0.66, z * s], 0.032, amber);
+      for (const z of [0.17, 1.75])
+        rod([-3.72, deck, z * s], [-3.72, deck + 0.66, z * s], 0.032, amber);
       for (const h of [0.33, 0.66])
         rod([-3.72, deck + h, s * 0.17], [-3.72, deck + h, s * 1.8], 0.033, amber);
     }
@@ -321,7 +329,8 @@ export function vehicle(profile) {
     box(-len * 0.68, depth * 0.62, s * (wide + 0.205), 1.47, 0.39, 0.036, badge);
   }
   box(-len, depth * 0.62, 0, 0.16, depth * 1.36, 2 * wide + 0.16, paint);
-  if (rigid) box(-len - 0.77, depth * 1.36, 0, 1.75, 0.16, wide * 2 + 0.13, paint).rotation.z = -0.08;
+  if (rigid)
+    box(-len - 0.77, depth * 1.36, 0, 1.75, 0.16, wide * 2 + 0.13, paint).rotation.z = -0.08;
   if (art) box(0.04, depth * 0.47, 0, 0.15, depth, wide * 2, paint);
   else box(0.18, 0.241, 0, 0.75, 0.14, wide * 2, paint).rotation.z = 0.48;
   spot('bed', -0.25, depth + 0.2, wide);
@@ -352,7 +361,9 @@ export function vehicle(profile) {
     bed.rotation.z = -t.bed * 0.82;
     coal.visible = t.cargo > 0.01;
     coal.scale.y = t.cargo * depth * 0.88;
-    for (const w of Object.values(wheels)) w.rotation.z = (t.odo || 0) / 10 / R;
+    for (const [id, w] of Object.entries(wheels)) {
+      w.rotation.set(0, id.startsWith('f') ? -(t.steer || 0) : 0, (t.odo || 0) / 10 / R, 'YXZ');
+    }
   }
   root.updateMatrixWorld(true);
   return { root, update, spots, wheels };

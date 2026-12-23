@@ -44,73 +44,27 @@ export const wheels = {
 export function wheelIds(p) {
   return Object.keys(wheels).filter((k) => p.axles === 3 || k[0] !== 'm');
 }
-export const faults = {
-  tire: {
-    name: 'Tyre leak',
-    icon: 'circle-dot',
-    key: 'fl',
-    rate: 0.019,
-    warn: 0.16,
-    stop: 0.32,
-    desc: 'Pressure drops and tyre heat rises. Speed is limited before the truck stops.',
-    service: 'Inspect the selected tyre and simulate a wheel replacement.',
-  },
-  heat: {
-    name: 'Cooling failure',
-    icon: 'thermometer',
-    key: 'coolant',
-    rate: 1.95,
-    warn: 13,
-    stop: 32,
-    desc: 'Coolant and oil heat up. Available engine power falls, then travel stops.',
-    service: 'Inspect the cooling circuit and restore coolant flow.',
-  },
-  pump: {
-    name: 'Hydraulic leak',
-    icon: 'droplets',
-    key: 'hyd',
-    rate: 7,
-    warn: 45,
-    stop: 110,
-    desc: 'Line pressure falls. The hoist slows, then loading and tipping are inhibited.',
-    service: 'Inspect the hydraulic line and pump. Restore pressure before lifting.',
-  },
-  brakes: {
-    name: 'Brake overheating',
-    icon: 'disc-3',
-    key: 'brake',
-    rate: 8,
-    warn: 55,
-    stop: 132,
-    desc: 'Disc temperature rises. Estimated stopping distance grows and a hold follows.',
-    service: 'Inspect brake cooling and disc condition.',
-  },
-  bearing: {
-    name: 'Bearing wear',
-    icon: 'activity',
-    key: 'vib',
-    rate: 0.42,
-    warn: 3,
-    stop: 7,
-    desc: 'Vibration and hub temperature rise. Driveline protection slows and stops travel.',
-    service: 'Inspect the driven axle and replace the simulated bearing.',
-  },
-  radar: {
-    name: 'Radar outage',
-    icon: 'radar',
-    key: 'radar',
-    desc: 'Front radar drops offline. LiDAR takes over at reduced speed. Dual loss stops travel.',
-    service: 'Run a radar link check and restore the sensor.',
-  },
-  dust: {
-    name: 'LiDAR obscured',
-    icon: 'cloud-fog',
-    key: 'visibility',
-    desc: 'Front LiDAR range falls to 8.2 m. Radar provides redundancy at reduced speed.',
-    service: 'Clean the simulated LiDAR window and check returns.',
-  },
-};
 const catalog = {
+  GPS: [
+    ['gpsLat', 'GPS latitude', '° N', 6],
+    ['gpsLon', 'GPS longitude', '° E', 6],
+    ['goalLat', 'Destination latitude', '° N', 6],
+    ['goalLon', 'Destination longitude', '° E', 6],
+  ],
+  Control: [
+    ['speedRef', 'Target speed', 'km/h'],
+    ['steerRef', 'Commanded steering', '°'],
+    ['throttle', 'Throttle command', '%'],
+    ['brakeCmd', 'Brake command', '%'],
+    ['bearing', 'Waypoint bearing', '°'],
+    ['error', 'Bearing error', '°'],
+    ['track', 'Cross-track error', 'm', 2],
+    ['gap', 'Lead truck gap', 'm'],
+    ['remaining', 'Distance to planned stop', 'm'],
+    ['blocked', 'Path blocked', 'flag', 0],
+    ['imu', 'IMU input heading', '°'],
+    ['encoder', 'Speed input', 'km/h'],
+  ],
   Motion: [
     ['speed', 'Ground speed', 'km/h'],
     ['wheel', 'Wheel speed', 'rpm', 0],
@@ -173,6 +127,10 @@ export function channels(p) {
   return list;
 }
 export const phase = {
+  held: 'Holding',
+  parking: 'Pulling off',
+  parked: 'Parked',
+  merge: 'Merging',
   drive: 'In transit',
   brake: 'Braking',
   blocked: 'Blocked',
@@ -184,9 +142,17 @@ export const phase = {
   lower: 'Lowering bed',
   complete: 'Returned',
 };
-export const locations = { start: 'Start bay', load: 'Loading bay', dump: 'Crusher' };
+export const locations = {
+  start: 'Start bay',
+  load: 'Loading bay',
+  dump: 'Crusher',
+  north: 'North bay',
+  east: 'East bay',
+  south: 'South bay',
+  west: 'West bay',
+};
 export function format(c, v) {
-  return Number.isFinite(v) ? v.toFixed(c.digits) : 'Offline';
+  return Number.isFinite(v) ? v.toFixed(c.digits) : c.id === 'gap' ? 'Clear' : 'Offline';
 }
 export const clock = (t) =>
   [Math.floor(t / 3600), Math.floor(t / 60) % 60, Math.floor(t) % 60]

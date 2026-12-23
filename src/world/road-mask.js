@@ -1,4 +1,4 @@
-import { width, height, edges } from './route-map.js';
+import { width, height, edges, spurs } from './route-map.js';
 
 // Render the lane footprint once. The geometry and sensor models use the same map.
 export function createRoadMask(createCanvas) {
@@ -10,6 +10,12 @@ export function createRoadMask(createCanvas) {
   for (const edge of edges) {
     context.beginPath();
     for (const [i, p] of edge.pts.entries()) context[i ? 'lineTo' : 'moveTo'](p.x, p.y);
+    context.stroke();
+  }
+  context.lineWidth = 92;
+  for (const e of spurs) {
+    context.beginPath();
+    for (const p of e.pts) if (p.s >= e.entry - 0.01 && p.s <= e.join) context.lineTo(p.x, p.y);
     context.stroke();
   }
   context.fillStyle = 'white';

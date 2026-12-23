@@ -85,3 +85,37 @@ function sample(edge, s) {
 }
 
 export { width, height, edges, sample };
+
+// Optional service spurs. Only the dispatch layer can reserve one. Their
+// endpoints and approach tangents match the corresponding haul road.
+function spur(base, name, entry, exit, x, y, bearing) {
+  const start = sample(base, entry),
+    end = sample(base, exit);
+  const handle = (p, d) => [p.x + d * Math.cos(p.a), p.y + d * Math.sin(p.a)];
+  const bay = { x, y, a: bearing };
+  const incoming = curve(start.x, start.y, [...handle(start, 65), ...handle(bay, -72), x, y]);
+  const outgoing = curve(x, y, [...handle(bay, 72), ...handle(end, -65), end.x, end.y]);
+  const pts = [
+    ...base.pts.filter((p) => p.s < entry),
+    ...incoming,
+    ...outgoing.slice(1),
+    ...base.pts.filter((p) => p.s > exit),
+  ].map(({ x, y }) => ({ x, y }));
+  let len = 0,
+    stop,
+    join;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (i) len += hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y);
+    p.s = len;
+    if (p.x === x && p.y === y) stop = len;
+    if (p.x === end.x && p.y === end.y) join = len;
+  }
+  return { ...base, base, bay: name, pts, len, entry, exit, stop, join, stand: bay };
+}
+export const spurs = [
+  spur(edges[1], 'South', 12, 387, 569, 646, 0),
+  spur(edges[4], 'East', 83, 458, 1032, 384, -2.0),
+  spur(edges[4], 'North', 630, 1030, 696, 235, Math.PI),
+  spur(edges[5], 'West', 158, 569, 59, 342, Math.PI / 2),
+];

@@ -1,55 +1,32 @@
-# Digital Twin
+# Digital Twin • Autonomous haulage
 
-A stand-alone, software-only mining fleet simulator built on the earlier Digital Twin 3D route, perception, station and underground scene modules. The three applications share one running fleet in the same browser tab. No server, account, API key or internet access is needed to run the included build. The hosted version uses the same simulation as the offline build.
+Open **index.html** in a desktop browser. All assets are bundled for offline use. The root page and **dist/index.html** are identical. The controller runs locally using three simulated trucks and a shared underground road network.
 
-[Open the live Digital Twin demo](https://rahasyapandey.github.io/Digital-Twin/)
+## Choose a destination
 
-## Run the demonstration
+1. Select **HT-01**, **HT-02** or **HT-03**. Choose **North bay**, **East bay**, **South bay** or **West bay** under **Destination**, or click its name on the mine map.
+2. Press **Send**. The selected truck keeps the assignment until you release it. Its goal, GPS position and route distance appear under **Inputs**. You can switch trucks without losing any commands.
+3. Watch for **Holding**. The truck stays at zero speed with the brake applied. **Release** returns only that truck to automatic hauling. Release also works while the request is queued or the truck is travelling. The truck waits for a gap before rejoining the road.
 
-Open **dist/index.html** in a current desktop browser. On macOS you can drag it into Chrome. No terminal is needed. From the extracted project folder you can also run `open dist/index.html`.
+Use the four parking bays to keep the haul road clear. Each bay is reserved from the moment you send the truck until it clears the exit. A busy bay shows the assigned truck’s ID. South bay needs an open main lane.
 
-1. Start with **HT-01**. Hover over the front-left tyre, radar, roof LiDAR, coal or dump body. Click a marker to pin a channel. Drag to rotate, double-click to reset or use the camera controls. The flip button exposes the far wheels.
-2. Choose **Tyre leak → Front left → Normal → Inject fault**. The measured pressure falls and temperature rises. The speed cap is reduced after about eight simulated seconds. A hold is requested at about seventeen seconds. Actual motion also depends on traffic and the current station.
-3. Open **Maintenance**. Look at the baseline, current value, simulated stop limit and forecast. The first estimate saved after three seconds is compared with the actual crossing. A repair performed before crossing has no forecast error to report.
-4. In **Telemetry**, filter to **Tyres** and compare the same wheel with other wheels. Search, then click a row to pin it. **Export CSV** downloads the latest five minutes across all vehicles, grouped by vehicle. Save before closing or resetting.
-5. **Restore HT-01** clears all its faults. **Repair** in the service queue resolves only the specified fault. Switch to **Mine** to see fleet movement, route selection, excavator, crusher and bypass. **Follow** rides with the selected truck. Try **Block main lane** before a vehicle reaches the junction, then **Clear rock**.
-6. For a second case, combine **Radar outage** and **LiDAR obscured** on one vehicle. Repair only one and observe the remaining speed restriction.
+**Loading bay**, **Crusher** and **Start bay** are shared stops on the route. A truck sent there finishes any applicable service once and holds for release. Other trucks may need to wait behind it. **Pause** freezes the entire simulation. Restarting or reloading the page resets all commands.
 
-The time buttons pause and change the simulated clock between 1×, 2× and 4×. A run begins with 20 simulated seconds of history and vehicles already at different points in the shift. The first chart fills its 30-second window during the next 10 seconds. Reopening the page starts a fresh run.
+GPS is derived from the simulated map using an illustrative geographic origin. The application never reads your personal location. See the presentation guide for the coordinate conversion, parking behavior and telemetry.
 
-## Fleet
+## Show a control decision
 
-| Asset | Vehicle profile | Nominal capacity | Wheel positions | Channels |
-| --- | --- | ---: | ---: | ---: |
-| HT-01 | Rigid haul truck | 90 t | 4 | 43 |
-| HT-02 | Articulated hauler | 45 t | 6 | 47 |
-| HT-03 | Low-profile dumper | 32 t | 4 | 43 |
+1. Select HT-01 and choose **Left** under **Pause on…**. Read the four sections of the control loop from left to right. Use **Next step** to advance 1/60 second and see the measured heading and speed become the next inputs. **Show maths** expands all four calculations in place.
+2. Click Speed or Steering to plot the gold command against cyan feedback. Resume and select Follow for the truck camera. Inspect lets you explore the vehicle and pin a component channel.
+3. Select **Stop HT-01 at next bay**. HT-01 takes an available pull-off and remains there. Use 4× to watch HT-02 and HT-03 complete their trips. Select **Release HT-01** to request a merge. The top Pause button freezes the whole simulation.
+4. To show obstacle detection, restart and immediately pause. Select HT-03, click **Block main lane** and choose **Brake** from **Pause on…** to run until the braking decision. The controller brakes for the obstacle and the planner switches to the bypass. If the lane is occupied, wait for it to clear before placing the obstruction.
+5. Select Telemetry and filter by Control, Perception or Motion. Click a row to plot it. Export CSV saves up to five simulated minutes for all three trucks. Maintenance shows current component readings and short trends.
 
-There are 35 common measurements and calculated quantities plus pressure and temperature per modelled wheel. This gives 133 channel streams at five samples per simulated second per vehicle. A channel is a piece of data, so the count includes estimates and repeated measurements across wheels. The count does not represent 133 installed sensors. The vehicle profiles, single-track motion, capacities, thresholds and scaled environment are illustrative.
+See [the presentation guide](docs/DEMO.md) and [the CSV dictionary](docs/telemetry-dictionary.csv). The example CSV is taken from a wall-free test with a rock on the main road.
 
-## Source map
+## Development
 
-| Path | Purpose |
-| --- | --- |
-| src/main.js and src/ui | Application state, browser controls, charts and export |
-| src/view | Interactive Three.js truck models, mine, ray picking, camera and CPU fallback |
-| src/scene3d | Procedural underground mine and excavator geometry |
-| src/world | Mine road graph, virtual road mask and scenarios |
-| src/sensors and src/perception | Simulated range scans, motion and obstacle detection |
-| src/planning, src/control and src/simulation | Routing, speed, station logic and haul cycles |
-| src/engine/catalog.js | Profiles, fault rates, thresholds, channel names and units |
-| src/engine/signals.js | Synthetic sensor measurements and derived values |
-| src/engine/fleet.js | Fleet spacing, faults, repairs, history, events and CSV |
-| src/engine/forecast.js | Linear fit and projected time to a limit |
-| docs/DEMO.md | Faculty script, fault matrix and model boundaries |
-| docs/telemetry-dictionary.csv | Export column names, units and applicability |
-| examples/tyre-leak-recovery.csv | 900 observed simulator records, including a fault and repair |
-| tests | Repeatable simulator checks |
-| licenses | Third-party notices for Three.js, Lucide and Inter |
-
-## Develop locally
-
-With Node.js 22 or newer and npm installed, use the following commands from this folder. The first command downloads the locked dependencies. The bundled HTML runs without them.
+Use Node.js 22 or newer. Only source development needs npm.
 
 ```sh
 npm ci
@@ -58,6 +35,17 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:4173/ in a browser. Stop the local server with Control+C. After editing the source, rebuild and refresh. Run `node tools/dictionary.mjs` to regenerate the data dictionary when changing channel definitions.
+Open http://127.0.0.1:4173/ after starting the local server. To update the CSV dictionary run `node tools/dictionary.mjs`. Rebuild after editing the source. For GitHub Pages from the repository root, keep the rebuilt index.html and .nojekyll at the root. This package does not publish automatically.
 
-No cloud backend, persistent database or physical vehicle interface is used. This research prototype runs its simulation, data pipeline and forecast locally. The forecast fits recent synthetic readings to a line. There is no trained failure classifier or validated equipment-life model. See the limitations in [the demo guide](docs/DEMO.md).
+| Folder | Purpose |
+| --- | --- |
+| src/sensors and src/perception | Simulated range scans and route occupancy |
+| src/world and src/planning | Road graph, pull-offs and shortest routes |
+| src/control | Steering, speed, vehicle response and station service |
+| src/engine | Dispatch, spacing, values, trends, history and CSV |
+| src/simulation | Individual truck simulation loop |
+| src/ui, src/view, src/scene3d and src/main.js | Dashboard, interactive 3D mine and truck models |
+| tests | Node regression suite |
+| licenses | Third-party notices |
+
+All inputs are simulated. The model uses ideal localization, a simplified steering actuator and a single-track vehicle model for each truck. It does not model tyre slip, fully articulated dynamics, full vehicle collision geometry, physical braking hardware, or field safety. The excavator is scripted. The maintenance estimate is a linear trend of synthetic readings. No real-machine interface or trained driving model is included.

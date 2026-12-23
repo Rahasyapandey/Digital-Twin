@@ -5,6 +5,7 @@ import { updateMotion } from '../sensors/motion.js';
 import { perceive } from '../perception/perceive.js';
 import { plan } from '../planning/shortest-path.js';
 import { drive } from '../control/drive.js';
+import { command, observe } from '../control/guidance.js';
 import { park } from '../control/stations.js';
 import { telemetryRow } from '../data/telemetry.js';
 
@@ -23,6 +24,7 @@ export function createSimulation(mode, roadAt, autoRoute = true) {
     route: plan('start', 'load', 'none'),
     s: 0,
     v: 0,
+    steer: 0,
     acc: 0,
     yawRate: 0,
     pose: sample(edges[0], 0),
@@ -48,10 +50,7 @@ export function createSimulation(mode, roadAt, autoRoute = true) {
     Object.assign(truck, result);
   }
   function toggleObstacle() {
-    if (scene.fault) {
-      scene.fault = false;
-      note('Sensor signal restored');
-    } else if (scene.rock) {
+    if (scene.rock) {
       scene.rock = null;
       note('Main lane cleared');
     } else {
@@ -75,7 +74,11 @@ export function createSimulation(mode, roadAt, autoRoute = true) {
     }
     // 2. Move along the assigned route or handle the current station.
     if (truck.route.length) drive(truck, dt, autoRoute, note, scan);
-    else park(truck, dt, note);
+    else {
+      park(truck, dt, note);
+      truck.control = command(truck, observe(truck), dt, 0, true);
+      truck.steer = 0;
+    }
 
     // 3. Measure the resulting motion, then persist the current CSV sample.
     updateMotion(truck, previousSpeed, previousHeading, dt);

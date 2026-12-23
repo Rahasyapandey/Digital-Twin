@@ -35,7 +35,7 @@ export function software(canvas) {
       const def = obj.material.color?.clone().convertLinearToSRGB() || new T.Color(0.25, 0.28, 0.3);
       const en = mvp.multiplyMatrices(vp, obj.matrixWorld).elements;
       normal.getNormalMatrix(obj.matrixWorld);
-      for (let i = 0; i < (geo.index?.count || attr.count); i += 3) {
+      for (let i = 0; i < Math.min(geo.drawRange.count, geo.index?.count || attr.count); i += 3) {
         let behind = false,
           idx;
         for (let k = 0; k < 3; k++) {
@@ -71,7 +71,11 @@ export function software(canvas) {
           br =
             0.53 +
             0.54 *
-              n.fromArray(geo.attributes.normal.array, idx).applyMatrix3(normal).normalize().dot(dir) +
+              n
+                .fromArray(geo.attributes.normal.array, idx)
+                .applyMatrix3(normal)
+                .normalize()
+                .dot(dir) +
             0.18;
         const rgb = colors ? new T.Color().fromArray(colors, idx).convertLinearToSRGB() : def;
         const ch = (v) => Math.min(255, Math.max(0, v * br * 255)) | 0;

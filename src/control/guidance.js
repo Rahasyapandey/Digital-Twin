@@ -1,0 +1,127 @@
+import { gpsFix, toLocal } from '../sensors/gps.js';
+import { angle, clamp } from '../shared/math.js';
+import { sample } from '../world/route-map.js';
+
+const deg = 180 / Math.PI;
+const axle = 38; // equivalent wheelbase, dm
+const compass = (a) => (((a * deg + 90) % 360) + 360) % 360;
+
+// Perfect simulated localization, IMU and wheel feedback. Map +y is south,
+// hence increasing yaw and positive steering mean right (clockwise).
+export function observe(t) {
+  const gps = gpsFix(t.pose);
+  const { x, y } = toLocal(gps);
+  const a = t.pose.a;
+  return {
+    x,
+    y,
+    gps,
+    yaw: a,
+    heading: compass(a),
+    speed: t.v,
+    steer: t.steer || 0,
+    gap: t.gap ?? Infinity,
+    obstacle: t.block,
+    range: t.range,
+    evidence: t.evidence,
+  };
+}
+export function ahead(t, distance) {
+  let s = t.s + distance;
+  for (const edge of t.route) {
+    if (s <= edge.len) return sample(edge, s);
+    s -= edge.len;
+  }
+  const edge = t.route.at(-1);
+  const p = sample(edge, edge.len);
+  // Continue the final tangent to keep the steering reference stable at rest.
+  return { x: p.x + s * Math.cos(p.a), y: p.y + s * Math.sin(p.a), a: p.a };
+}
+export function command(t, obs, dt, remaining, atStation = false) {
+  const parking = t.route[0]?.bay && !t.leaving;
+  const holding = !!(atStation || t.parked);
+  const goal = holding ? obs : ahead(t, 32 + obs.speed * 0.14);
+  const dx = goal.x - obs.x,
+    dy = goal.y - obs.y;
+  const error = holding ? 0 : angle(Math.atan2(dy, dx) - obs.yaw);
+  const steer = clamp(Math.atan2(2 * axle * Math.sin(error), Math.hypot(dx, dy)), -0.86, 0.86);
+  const curveLimit = Math.sqrt((18 * axle) / Math.max(0.001, Math.abs(Math.tan(steer))));
+  const trafficLimit = Math.sqrt(2 * 20 * Math.max(0, obs.gap - 108));
+  const arrival = Math.sqrt(2 * 20 * Math.max(0, remaining));
+  const cruise = Math.min(t.limit ?? 52, t.route[0]?.name === 'bypass' ? 32 : 52);
+  const limits = { Arrival: arrival, Traffic: trafficLimit, Route: cruise, Curve: curveLimit };
+  const target = holding || obs.obstacle ? 0 : Math.min(...Object.values(limits));
+  const limiting = holding
+    ? 'Hold'
+    : obs.obstacle
+      ? 'Obstacle'
+      : Object.keys(limits).find((k) => limits[k] === target);
+  const effort = clamp((target - obs.speed) / dt, -31, 19);
+  const turn = Math.abs(steer) < 0.035 ? 'Straight' : steer < 0 ? 'Left' : 'Right';
+  let reason,
+    action = turn;
+  if (t.state === 'held' || (t.parked && t.direct)) reason = 'Holding until release';
+  else if (t.parked) reason = t.mergeWait ? 'Waiting for a merge gap' : 'Parked off the haul road';
+  else if (atStation)
+    reason = {
+      load: 'Loading bay service',
+      dump: 'Unloading at crusher',
+      start: 'Haul cycle complete',
+    }[t.target];
+  else if (obs.obstacle) reason = 'Obstacle on planned path';
+  else if (target === trafficLimit) reason = 'Spacing behind ' + t.leader;
+  else if (target === arrival)
+    reason = parking
+      ? 'Stopping in ' + t.route[0].bay + ' bay'
+      : 'Approaching ' + { load: 'loader', dump: 'crusher', start: 'start bay' }[t.target];
+  else if (parking && t.s >= t.route[0].entry) reason = 'Pulling into ' + t.route[0].bay + ' bay';
+  else if (t.leaving) reason = 'Rejoining haul road';
+  else if (t.diverted) reason = 'Following the bypass';
+  else
+    reason =
+      turn === 'Straight'
+        ? 'Waypoint aligned'
+        : 'Waypoint ' + Math.abs(error * deg).toFixed(1) + '° ' + turn.toLowerCase();
+  if (target === 0) action = obs.speed > 0 ? 'Brake' : 'Stop';
+  else if (target === arrival || target === trafficLimit) action = 'Slow';
+  return {
+    obs,
+    goal,
+    limits,
+    limiting,
+    holding,
+    dt,
+    axle,
+    lookahead: Math.hypot(dx, dy),
+    error: error * deg,
+    bearing: compass(obs.yaw + error),
+    target,
+    steer,
+    effort,
+    turn,
+    action,
+    reason,
+    throttle: Math.max(0, effort / 19) * 100,
+    brake: target === 0 && obs.speed === 0 ? 100 : Math.max(0, -effort / 31) * 100,
+    remaining,
+  };
+}
+
+// Integrate the commands. The route supplies a waypoint, never the new pose.
+export function move(t, c, dt) {
+  t.steer += clamp(((c.steer - t.steer) * dt) / 0.1, -2.4 * dt, 2.4 * dt);
+  t.v = Math.max(0, t.v + c.effort * dt);
+  const distance = t.v * dt;
+  const delta = (distance * Math.tan(t.steer)) / axle;
+  const p = t.pose;
+  p.x += distance * Math.cos(p.a + delta / 2);
+  p.y += distance * Math.sin(p.a + delta / 2);
+  p.a = angle(p.a + delta);
+  // Project the measured position back onto the local path to advance the
+  // reference. This changes progress only, never the integrated position.
+  const edge = t.route[0],
+    ref = sample(edge, t.s);
+  const along = (p.x - ref.x) * Math.cos(ref.a) + (p.y - ref.y) * Math.sin(ref.a);
+  t.s += clamp(along, 0, distance * 1.5);
+  t.crossTrack = ((p.y - ref.y) * Math.cos(ref.a) - (p.x - ref.x) * Math.sin(ref.a)) / 10;
+}

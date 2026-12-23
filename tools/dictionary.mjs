@@ -4,12 +4,12 @@ const fields = [
   ['time_s', 'Simulation time', 's'],
   ['truck_id', 'Vehicle identifier', ''],
   ['state', 'Current activity', ''],
-  ['target', 'Assigned destination', ''],
-  ['fault_types', 'Injected fault types in activation order', ''],
-  ['fault_channels', 'Corresponding channel IDs in activation order', ''],
-  ['fault_level', 'Response level 0 normal or observing / 1 limit / 2 hold', ''],
-  ['health_pct', 'Synthetic condition index', '%'],
-  ['speed_cap_kmh', 'Cap imposed by asset health before traffic and route limits', 'km/h'],
+  ['target', 'Current route destination', ''],
+  ['assignment', 'Operator request active or queued', ''],
+  ['command', 'Longitudinal or steering action', ''],
+  ['turn', 'Steering direction', ''],
+  ['reason', 'Decision explanation', ''],
+  ['leader', 'Lead vehicle on the route when present', ''],
   ['delivered_t', 'Cumulative delivered mass after tipping', 't'],
 ];
 const rows = [
@@ -28,4 +28,7 @@ for (const id of new Set(all.map((c) => c.id))) {
   ]);
 }
 await mkdir('docs', { recursive: true });
-await writeFile('docs/telemetry-dictionary.csv', rows.map((row) => row.join(',')).join('\n') + '\n');
+await writeFile(
+  'docs/telemetry-dictionary.csv',
+  rows.map((row) => row.join(',')).join('\n') + '\n',
+);

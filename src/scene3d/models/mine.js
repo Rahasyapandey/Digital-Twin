@@ -22,7 +22,7 @@ import {
   meshData,
 } from '../geometry.js';
 import { max, min, tau, cos, sin } from '../../shared/math.js';
-import { edges, sample } from '../../world/route-map.js';
+import { edges, sample, spurs } from '../../world/route-map.js';
 
 export function buildMine(roadAt) {
   const lamps = [];
@@ -124,6 +124,14 @@ export function buildMine(roadAt) {
       }
       cuboid(f, 0, 0, 65, 4, 70, 4, iron, 3);
     }
+  }
+  for (const e of spurs) {
+    for (let s = e.entry; s < e.join; s += 18) {
+      const p = sample(e, s);
+      stripe(place(p.x, p.y, 0, p.a), 0, 0, 8, 1.6, [0.47, 0.8, 0.85]);
+    }
+    const { x, y, a } = e.stand;
+    for (const side of [-1, 1]) stripe(place(x, y, 0, a), 0, side * 24, 83, 2, paint);
   }
   // Overhead rock texture and utility supports are visible from the cab.
   quad([-200, -200, 71], [1400, -200, 71], [1400, 950, 71], [-200, 950, 71], [0.3, 0.32, 0.34], 3);
