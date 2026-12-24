@@ -117,7 +117,7 @@ p,
   font-size: 12px;
   line-height: 1.55;
 }
-svg:not(.brand > svg) {
+svg:not(.brand > svg, .roadMap > svg) {
   width: 17px;
   height: 17px;
   stroke-width: 1.85;
@@ -1434,15 +1434,13 @@ dialog button {
   }
 }
 
-/* Keep the controller visible in each workspace. */
+/* Fleet console */
 main {
-  --deck: clamp(251px, 31vh, 310px);
-  --top: max(370px, calc(100dvh - 104px - 2 * var(--g) - var(--deck)));
   height: auto;
-  grid-template-rows: var(--top) auto;
+  grid-template-rows: max(565px, calc(100dvh - 104px - var(--g)));
 }
 #twin {
-  grid-template-rows: minmax(0, 1fr) clamp(65px, 8vh, 86px);
+  grid-template-rows: auto minmax(0, 1fr) clamp(65px, 8vh, 86px);
 }
 #metrics {
   padding: 9px 0;
@@ -1501,9 +1499,7 @@ main {
 .trace .textbtn {
   margin-left: 3px;
 }
-#parkTruck,
-.stepTools button,
-.stepTools select {
+#parkTruck {
   border-radius: 7px;
   background: #1b2937;
   color: #dfebf6;
@@ -1516,9 +1512,7 @@ main {
   flex: none;
   height: 34px;
 }
-#parkTruck:hover,
-.stepTools button:hover,
-.stepTools select:hover {
+#parkTruck:hover {
   background: #25394b;
 }
 #parkTruck:disabled {
@@ -1530,238 +1524,9 @@ main {
 .events .heading {
   padding: 11px 15px;
 }
-.loop {
-  grid-column: 1/-1;
-  align-self: start;
-  --dx: clamp(14px, 1.42vw, 26px);
-}
-.loopTools,
-.stepTools,
-.loop h3,
-.stage button,
-.return,
-.move,
-.rule,
-.speedRule {
-  display: flex;
-  align-items: center;
-}
-.loopTools {
-  height: 49px;
-  gap: 15px;
-  padding: 0 var(--dx);
-  border-bottom: 1px solid var(--border);
-  background: #15202c;
-}
-.loopTools h2 svg {
-  color: var(--gold);
-}
-#target {
-  color: var(--gold);
-  background: #ffbc2815;
-}
-.cycle {
-  font-size: 11px;
-  color: #a2b5c9;
-}
-.stepTools {
-  gap: 7px;
-  margin-left: auto;
-}
-.stepTools button,
-.stepTools select {
-  padding: 0 10px;
-  min-height: 29px;
-  height: 29px;
-  font-size: 11.5px;
-}
-.stepTools select {
-  width: 108px;
-}
-.stepTools svg {
-  height: 14px !important;
-  width: 14px !important;
-}
-#step {
-  border-color: #346679;
-  background: #163645;
-  color: #91e8ff;
-}
-#step:hover {
-  background: #1a475a;
-}
-.stages,
-#equations {
-  display: grid;
-  grid-template-columns: 1fr 1.46fr 1fr 1fr;
-}
-.stages {
-  min-height: calc(var(--deck) - 51px);
-}
-.stage,
-#equations > div {
-  padding: clamp(11px, 1.6vh, 17px) var(--dx);
-}
-.stage {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 3px;
-  font-size: clamp(12px, 0.92vw, 15px);
-  min-width: 0;
-}
-.stage + .stage,
-#equations > div + div {
-  border-left: 1px solid #283947;
-}
-.stage h3,
-#equations h3 {
-  gap: 9px;
-  letter-spacing: -0.24px;
-  font-size: clamp(13.5px, 1.07vw, 17px);
-  font-weight: 630;
-  margin-bottom: 5px;
-}
-.stage h3 span {
-  font-size: 11px;
-  color: var(--cyan);
-  background: #1a3545;
-  width: 21px;
-  height: 21px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-}
-.stage h3 svg {
-  margin-left: auto;
-  color: #627a91;
-}
-.stage button {
-  justify-content: space-between;
-  width: 100%;
-  color: #aabacd;
-  font-weight: 440;
-  gap: 6px;
-  font-size: inherit;
-  min-height: 18px;
-}
-.stage button:hover {
-  color: white;
-  background: #1d2c3a;
-  border-radius: 4px;
-}
-.stage b {
-  font-weight: 600;
-  color: #f1f6ff;
-  white-space: nowrap;
-}
-.rule,
-.speedRule {
-  flex-direction: column;
-  align-items: start;
-  gap: 4px;
-}
-.rule span,
-#turnRule,
-#limitRule,
-#why,
-.return {
-  color: #acbed0;
-  line-height: 1.35;
-}
-#headingEq {
-  font-size: clamp(15px, 1.22vw, 21px);
-  letter-spacing: -0.4px;
-  color: #7fddff;
-  font-weight: 640;
-}
-.speedRule {
-  border-top: 1px solid var(--border);
-  padding-top: 7px;
-}
-#effortRule {
-  font-weight: 580;
-  color: #f3f6f9;
-}
-.process {
-  background: #0d1722;
-}
-.outputs h3 span {
-  color: var(--gold);
-  background: #453619;
-}
-.move {
-  color: var(--gold);
-  gap: 8px;
-}
-.move[data-action='Brake'],
-.move[data-action='Stop'] {
-  color: var(--red);
-}
-#action {
-  font-size: clamp(17px, 1.35vw, 23px);
-  letter-spacing: -0.4px;
-  color: inherit;
-}
-#cmdSteer {
-  color: var(--gold);
-}
-#direction {
-  display: flex;
-}
-#direction svg {
-  width: 21px;
-  height: 21px;
-}
-.actuator span {
-  flex: 1;
-  background: #2b3a49;
-  height: 5px;
-  border-radius: 3px;
-  overflow: hidden;
-  margin-inline: 4px;
-}
-.actuator i {
-  display: block;
-  height: 100%;
-  background: var(--mint);
-}
-#brakeMeter {
-  background: var(--red);
-}
-#why {
-  font-size: 0.95em;
-}
-.response h3 span {
-  color: var(--mint);
-  background: #153b34;
-}
-.response b {
-  color: var(--mint);
-}
-.return {
-  gap: 9px;
-  font-size: 0.95em;
-  border-top: 1px solid var(--border);
-  padding-top: 8px;
-}
-.return svg {
-  color: var(--mint);
-}
-#equations {
-  border-top: 1px solid var(--border);
-  background: #0b141f;
-}
-#equations h3 {
-  color: #dae7f3;
-  font-size: 13px;
-}
-#equations p {
-  color: #b5c6d7;
-}
 @media (max-height: 800px) {
   main {
-    --top: max(360px, calc(100dvh - 88px - 2 * var(--g) - var(--deck)));
+    grid-template-rows: max(535px, calc(100dvh - 88px - var(--g)));
   }
   .fleet .heading {
     padding: 10px 14px;
@@ -1780,22 +1545,6 @@ main {
   }
 }
 @media (max-width: 1160px) {
-  .loop {
-    --dx: 11px;
-  }
-  .stage {
-    font-size: 11.5px;
-  }
-  .stage h3 {
-    font-size: 13px;
-    gap: 6px;
-  }
-  #headingEq {
-    font-size: 14px;
-  }
-  .cycle {
-    font-size: 10px;
-  }
   #reading {
     font-size: 14px;
   }
@@ -1805,42 +1554,21 @@ main {
 }
 @media (max-width: 975px) {
   main {
-    grid-template-rows: 435px auto auto;
-    --deck: auto;
+    grid-template-rows: 510px auto;
   }
   .fleet,
   .center {
     height: auto;
     min-height: 0;
   }
-  .loop {
-    grid-row: 2;
-  }
   .side {
-    grid-row: 3;
+    grid-row: 2;
     grid-template-columns: 1fr 1fr;
     grid-template-rows: 165px 35px;
   }
   .events {
     grid-column: 2;
     grid-row: 1/3;
-  }
-  .stages,
-  #equations {
-    grid-template-columns: 1fr 1fr;
-  }
-  .stage {
-    min-height: 211px;
-    font-size: 13px;
-  }
-  .stage:nth-child(n + 3) {
-    border-top: 1px solid var(--border);
-  }
-  .cycle {
-    display: none;
-  }
-  .loop {
-    --dx: 16px;
   }
 }
 @media (max-width: 720px) {
@@ -1855,10 +1583,6 @@ main {
     order: 4;
     display: flex;
   }
-  .loop {
-    order: 3;
-    align-self: stretch;
-  }
   .trace {
     flex: none;
     height: 180px;
@@ -1869,73 +1593,8 @@ main {
   .events {
     max-height: 220px;
   }
-  .stages,
-  #equations {
-    grid-template-columns: 1fr;
-  }
-  .loopTools {
-    flex-wrap: wrap;
-    height: auto;
-    padding: 10px var(--dx);
-    gap: 10px;
-  }
-  .stepTools {
-    margin: 0;
-    width: 100%;
-    justify-content: space-between;
-  }
-  .stepTools button,
-  .stepTools select {
-    font-size: 11px;
-    padding: 0 5px;
-  }
-  .stepTools select {
-    width: 88px;
-  }
-  .cycle {
-    display: block;
-    font-size: 10px;
-  }
-  .stage + .stage,
-  #equations > div + div {
-    border-left: none;
-    border-top: 1px solid var(--border);
-  }
-  .stage h3 {
-    font-size: 15px;
-  }
-  .stage h3 svg {
-    transform: rotate(90deg);
-  }
-  .stage button {
-    min-height: 23px;
-  }
-  .stage {
-    min-height: 195px;
-    font-size: 13px;
-  }
-  #headingEq {
-    font-size: 17px;
-  }
   .asset {
     padding: 4px;
-  }
-  .inputs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    min-height: 182px;
-  }
-  .inputs h3 {
-    grid-column: 1/-1;
-  }
-  .inputs button {
-    display: grid;
-    gap: 2px;
-    text-align: left;
-  }
-  .inputs b {
-    font-size: 14px;
   }
   #metrics div {
     font-size: 15px;
@@ -1944,8 +1603,7 @@ main {
 
 #dispatch,
 #dispatch label,
-#dispatch button,
-.gpsRow {
+#dispatch button {
   display: flex;
   align-items: center;
 }
@@ -1992,25 +1650,6 @@ main {
 #dispatch button:enabled:hover {
   background: #ffda79;
 }
-.gpsRow {
-  justify-content: space-between;
-  gap: 5px;
-  color: #aabacd;
-  white-space: nowrap;
-  grid-column: 1/-1;
-}
-.gpsRow button {
-  width: auto;
-  font-size: clamp(10.5px, 0.83vw, 14px);
-  color: var(--cyan);
-  font-weight: 600;
-}
-#goalInput {
-  grid-column: 1/-1;
-}
-#activeGoal {
-  color: var(--gold);
-}
 .station.selectGoal {
   cursor: pointer;
 }
@@ -2023,60 +1662,7 @@ main {
 .station.selectGoal {
   pointer-events: auto;
 }
-.stages,
-#equations {
-  grid-template-columns: 1.14fr 1.4fr 0.99fr 1fr;
-}
-.stage.inputs {
-  gap: 2px;
-}
-@media (max-width: 1200px) {
-  .loopTools {
-    gap: 8px;
-  }
-  .cycle {
-    display: none;
-  }
-  .gpsRow button {
-    font-size: 10px;
-  }
-  .gpsRow {
-    gap: 2px;
-    font-size: 11px;
-  }
-  #dispatch label svg {
-    display: none;
-  }
-}
-@media (max-width: 975px) {
-  .loopTools {
-    height: auto;
-    min-height: 47px;
-    flex-wrap: wrap;
-    padding-block: 8px;
-  }
-  .stages,
-  #equations {
-    grid-template-columns: 1fr 1fr;
-  }
-  .gpsRow button {
-    font-size: 12px;
-  }
-  .inputs {
-    min-height: 240px;
-  }
-  #dispatch label {
-    font-size: 11px;
-  }
-}
 @media (max-width: 720px) {
-  .stages,
-  #equations {
-    grid-template-columns: 1fr;
-  }
-  .cycle {
-    display: block;
-  }
   #dispatch {
     justify-content: space-between;
     width: 100%;
@@ -2090,17 +1676,6 @@ main {
   }
   #dispatch button {
     padding-inline: 7px;
-  }
-  .inputs #goalInput {
-    display: flex;
-  }
-  .inputs .gpsRow button {
-    display: flex;
-    width: auto;
-    font-size: 12px;
-  }
-  .inputs .gpsRow {
-    font-size: 12px;
   }
 }
 
@@ -2160,4 +1735,1143 @@ main {
   );
   opacity: 0.58;
   pointer-events: none;
+}
+
+/* The control inspector shares the fleet clock and dispatch controls. */
+@media (min-width: 976px) {
+  header {
+    gap: clamp(15px, 3vw, 64px);
+  }
+  nav {
+    gap: clamp(14px, 1.75vw, 32px);
+  }
+}
+@media (min-width: 976px) and (max-width: 1150px) {
+  header {
+    gap: 16px;
+    padding-inline: 14px;
+  }
+  nav {
+    gap: 12px;
+  }
+  nav button {
+    font-size: 12px;
+    gap: 5px;
+  }
+  #stream time {
+    display: none;
+  }
+  .toolbar #export span {
+    display: none;
+  }
+}
+@media (max-width: 510px) {
+  nav button svg {
+    display: none;
+  }
+  nav button {
+    font-size: clamp(9px, 2.9vw, 12px);
+  }
+}
+#control {
+  margin: auto;
+  max-width: 1820px;
+  padding: clamp(12px, 1.3vw, 24px);
+  display: grid;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#control .panel {
+  min-width: 0;
+  border-radius: 13px;
+}
+#control h1 {
+  font-size: clamp(18px, 1.65vw, 25px);
+}
+#control h2 {
+  font-size: 14px;
+  letter-spacing: -0.22px;
+}
+.csTop,
+.csEnd,
+.csTransport,
+.csHead,
+.csChecksHead,
+.csPair,
+.csResult,
+.csDuo,
+.csTabs,
+.csRoad > div:first-child,
+.csHardwareBody,
+#csProof > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.csTop,
+.csTransport {
+  flex-wrap: wrap;
+}
+.csTop {
+  gap: 12px;
+}
+.csTop h1 {
+  margin-right: 4px;
+}
+.csEnd {
+  margin-left: auto;
+}
+.csTop #dispatch {
+  margin: 0;
+}
+.csBtn,
+#control select:not(#destination) {
+  min-height: 32px;
+  border-radius: 7px;
+  padding: 0 10px;
+  border: 1px solid #35475a;
+  color: #e0ecf7;
+  background: #192634;
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+#control select:not(#destination) {
+  padding: 0 6px;
+  background: #101c29;
+}
+#control select:disabled {
+  opacity: 0.6;
+}
+#control #csTruck {
+  color: var(--gold);
+  font-weight: 670;
+}
+#control #csTest {
+  color: var(--cyan);
+  border-color: #315766;
+}
+.csBtn:enabled:hover {
+  background: #293e50;
+}
+.csBtn:disabled {
+  opacity: 0.45;
+}
+.csBtn svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+.csBtn.csAccent {
+  color: #101722;
+  background: var(--gold);
+  border-color: var(--gold);
+  font-weight: 670;
+}
+.csBtn.csAccent:enabled:hover {
+  color: #182033;
+  background: #ffda72;
+}
+.csBtn.playCtrl {
+  min-width: 80px;
+}
+#csBack svg {
+  transform: rotate(180deg);
+}
+.csTransport {
+  padding: 10px 13px;
+  gap: 8px;
+}
+#csSeek {
+  min-width: 110px;
+  flex: 1;
+  accent-color: var(--gold);
+  cursor: pointer;
+  margin: 0 10px;
+}
+.csTime {
+  display: grid;
+  gap: 2px;
+  padding-left: 8px;
+  min-width: 148px;
+}
+.csTime span,
+.csMinor,
+.csBottom {
+  color: var(--muted);
+  font-size: 11px;
+}
+.csTime strong {
+  font-size: 13px;
+  color: var(--gold);
+}
+.csHistory,
+#labBadge {
+  color: #ffd174;
+  font-size: 12px;
+}
+.csHistory {
+  border-left: 2px solid #cf9935;
+  padding-left: 10px;
+  line-height: 1.5;
+}
+.csGrid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 12px;
+}
+.csGrid .panel {
+  display: flex;
+  flex-direction: column;
+  padding: 13px 16px;
+  gap: 10px;
+}
+.csHead {
+  justify-content: space-between;
+  min-height: 28px;
+  flex-wrap: wrap;
+}
+.csHead span {
+  color: var(--cyan);
+  font-weight: 600;
+  font-size: 12px;
+}
+.csMap {
+  background:
+    radial-gradient(ellipse at center, #152536aa, transparent 74%),
+    linear-gradient(#22304333 1px, transparent 1px),
+    linear-gradient(90deg, #22304333 1px, transparent 1px), #0e1721;
+  background-size:
+    auto,
+    24px 24px,
+    24px 24px,
+    auto;
+}
+#csMap {
+  width: 100%;
+  height: clamp(164px, 21.5vh, 267px);
+  flex: 1 1 auto;
+  min-height: 155px;
+}
+#csPath {
+  font-size: 12px;
+  font-weight: 550;
+  color: #74e4c7;
+  text-align: center;
+  line-height: 1.55;
+}
+.csTrack,
+.csBar {
+  height: 5px;
+  background: #293949;
+  overflow: hidden;
+  border-radius: 2px;
+}
+.csTrack b,
+.csBar b {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  border-radius: 3px;
+}
+#csChoice {
+  line-height: 1.52;
+  color: #b5c5d6;
+  min-height: 38px;
+  font-size: 12px;
+}
+.csDuo {
+  margin-top: auto;
+}
+.csDuo button {
+  flex: 1;
+}
+.csBtn.closed {
+  color: #ffb4aa;
+  border-color: #804c43;
+  background: #342323;
+}
+.csHardwareBody {
+  flex: 1;
+  gap: 5%;
+  padding-inline: 1%;
+}
+#control svg.csAxle {
+  width: 34%;
+  height: 150px;
+  max-height: 19vh;
+  min-height: 115px;
+}
+.csDemand {
+  flex: 1;
+  display: grid;
+  gap: 9px;
+}
+.csPair,
+.csResult {
+  justify-content: space-between;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #aec1d3;
+}
+.csPair b {
+  text-align: right;
+  font-weight: 575;
+  color: #eef3fa;
+}
+.csPair .amber {
+  color: var(--gold);
+}
+.csPair .aqua {
+  color: var(--cyan);
+}
+.csResult {
+  border-top: 1px solid #2a3846;
+  padding-top: 10px;
+}
+.csResult strong {
+  color: var(--mint);
+  font-size: 15px;
+}
+#driveBar {
+  background: var(--mint);
+}
+#brakeBar {
+  background: var(--red);
+}
+.csSteps {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr 1.07fr 1fr;
+}
+.csStep {
+  padding: 14px 16px;
+  min-width: 0;
+}
+.csStep + .csStep {
+  border-left: 1px solid var(--border);
+}
+.csStep h2 {
+  margin-bottom: 12px;
+}
+.csStep h2 svg {
+  margin-left: auto;
+  color: #6b8ba1;
+}
+.csStep h2 b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+  background: #183548;
+  color: var(--cyan);
+}
+.csStep:nth-child(3) h2 b {
+  background: #3b2e15;
+  color: var(--gold);
+}
+.csStep:nth-child(4) h2 b {
+  background: #123730;
+  color: var(--mint);
+}
+.csStep .csPair {
+  gap: 5px;
+  margin-top: 6px;
+  font-size: clamp(11px, 0.93vw, 14px);
+}
+.csStep:nth-child(1) b,
+.csStep:nth-child(2) b {
+  color: var(--cyan);
+}
+.csStep:nth-child(3) b {
+  color: #ffc653;
+}
+.csStep:nth-child(4) b {
+  color: var(--mint);
+}
+#csV24 {
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.csChecks {
+  padding: 14px 16px;
+}
+#csCount {
+  color: var(--mint);
+  font-size: 12px;
+  font-weight: 640;
+}
+#csCount.review {
+  color: var(--red);
+}
+.csChecksHead {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.csMinor {
+  margin-left: auto;
+}
+.csTabs {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin: 12px 0 0;
+  gap: 8px;
+}
+.csTabs button {
+  background: #142431;
+  border: 1px solid #2d4353;
+  color: #d7e4ef;
+  font-size: 12px;
+  min-height: 32px;
+  border-radius: 6px;
+}
+.csTabs button::before {
+  content: '✓';
+  font-weight: 700;
+  color: var(--mint);
+}
+.csTabs button[data-result='review']::before {
+  content: '!';
+  color: var(--red);
+}
+.csTabs button[data-result='initial']::before {
+  content: '–';
+  color: var(--muted);
+}
+.csTabs button:hover,
+.csTabs button[aria-pressed='true'] {
+  background: #1a3443;
+  border-color: #4093ad;
+  color: #adf1ff;
+}
+#csProof {
+  margin-top: 12px;
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+#csProof > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#csProof span {
+  font-family: ui-monospace, monospace;
+  color: #9eb1c4;
+  font-size: 11px;
+}
+#csProof p {
+  color: #c4d2e0;
+}
+#csProof strong {
+  color: #74e4c7;
+  font-weight: 550;
+}
+.csBottom {
+  text-align: center;
+  line-height: 1.5;
+}
+@media (max-width: 1150px) {
+  .csGrid {
+    grid-template-columns: 1.04fr 1fr 1fr;
+    gap: 8px;
+  }
+  .csGrid .panel,
+  .csStep {
+    padding: 12px;
+  }
+  .csTop {
+    gap: 8px;
+  }
+  #control .csRoutes h2 {
+    font-size: 13px;
+  }
+  .csStep .csPair {
+    align-items: flex-start;
+  }
+  .csPair {
+    font-size: 11px;
+  }
+}
+@media (max-width: 975px) {
+  .csGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .csGrid .csMap {
+    grid-column: 1/-1;
+  }
+  .csSteps {
+    grid-template-columns: 1fr 1fr;
+  }
+  .csStep:nth-child(3),
+  .csStep:nth-child(4) {
+    border-top: 1px solid var(--border);
+  }
+  .csStep .csPair {
+    font-size: 12px;
+  }
+  .csTabs {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .csEnd {
+    margin-left: 0;
+  }
+  #csSeek {
+    order: 10;
+    flex-basis: 100%;
+    margin: 0;
+  }
+}
+@media (max-width: 660px) {
+  .csSteps,
+  .csGrid {
+    grid-template-columns: 1fr;
+  }
+  .csStep + .csStep {
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+  .csTop {
+    justify-content: space-between;
+  }
+  .csEnd,
+  #csSlot {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .csTime {
+    order: -1;
+    padding-left: 0;
+    min-width: 0;
+    flex: 1;
+  }
+  .csBtn.playCtrl {
+    order: -2;
+  }
+  #csNow {
+    order: -1;
+  }
+  .csGrid .csHardware {
+    order: 2;
+  }
+  .csTabs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .csMinor {
+    display: none;
+  }
+  #control #dispatch {
+    margin: 4px 0;
+  }
+  .csPair,
+  .csStep .csPair {
+    font-size: 12px;
+  }
+  .csHistory {
+    font-size: 11px;
+  }
+}
+#control select:not(#destination) {
+  width: auto;
+  height: 32px;
+  flex: 0 0 auto;
+}
+#control #csSeek {
+  height: 20px;
+  padding: 0;
+}
+#control #csTruck {
+  min-width: 83px;
+}
+#control #csCap {
+  font-size: 11px;
+}
+#control #csTest {
+  color: #72d6ef;
+}
+.csTop #csSlot {
+  margin-left: 5px;
+}
+.csGrid .csMap {
+  position: relative;
+}
+#csMap {
+  min-width: 0;
+  flex-basis: 0;
+}
+.csTop #labBadge {
+  font-size: 11px;
+}
+#control .csGrid .csHead {
+  gap: 6px;
+}
+
+@media (min-width: 1080px) and (max-height: 820px) {
+  #control {
+    padding-block: 10px;
+    gap: 9px;
+  }
+  .csGrid .panel {
+    padding: 10px 13px;
+    gap: 7px;
+  }
+  .csTransport {
+    padding: 7px 10px;
+  }
+  .csStep {
+    padding: 11px 13px;
+  }
+  .csStep .csPair {
+    margin-top: 4px;
+  }
+  .csStep h2 {
+    margin-bottom: 7px;
+  }
+  .csChecks {
+    padding: 11px 14px;
+  }
+  .csTabs {
+    margin-top: 8px;
+  }
+  .csGrid #csMap {
+    min-height: 148px;
+  }
+  #csProof {
+    margin-top: 8px;
+  }
+}
+@media (max-width: 660px) {
+  .csTop #csSlot {
+    margin: 0;
+  }
+  #control .csTop {
+    justify-content: flex-start;
+  }
+  .csEnd {
+    gap: 6px;
+  }
+  #control #csTest {
+    max-width: 130px;
+  }
+  #control .csEnd .csBtn {
+    font-size: 11px;
+    padding-inline: 7px;
+  }
+  #labBadge {
+    flex: 1;
+    text-align: right;
+  }
+  #control .csTime {
+    flex-basis: 110px;
+  }
+  .csTransport {
+    gap: 6px;
+  }
+  #control .csTransport .csBtn {
+    padding: 0 7px;
+    min-width: 0;
+  }
+  #csMap {
+    min-height: 193px;
+  }
+}
+
+#csSource {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 11px;
+}
+#csSource summary {
+  color: var(--cyan);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 580;
+}
+#csSource p {
+  margin-block: 9px;
+}
+.csSourceGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.csSourceGrid h3 {
+  font-size: 12px;
+  font-weight: 570;
+}
+.csSourceGrid pre {
+  height: 290px;
+  overflow: auto;
+  white-space: pre;
+  background: #09131d;
+  border: 1px solid #263543;
+  border-radius: 8px;
+  font:
+    12px/1.55 ui-monospace,
+    Menlo,
+    monospace;
+  margin: 7px 0 0;
+  padding: 12px;
+  color: #d0e3f3;
+  tab-size: 2;
+}
+#csPacket {
+  color: #94e9cf;
+}
+@media (max-width: 720px) {
+  .csSourceGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dispatchBar,
+.roadTitle,
+.roadActions,
+.roadBottom,
+.roadList button,
+#signalParts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dispatchBar {
+  padding: 10px 14px;
+  gap: 13px;
+}
+#dispatchId {
+  font-weight: 700;
+  color: var(--gold);
+  font-size: 14px;
+  letter-spacing: 0.2px;
+  border-right: 1px solid var(--border);
+  padding-right: 12px;
+}
+.dispatchBar #rock {
+  margin: 0 0 0 auto;
+  white-space: nowrap;
+}
+#rock.hasRocks,
+.roadWarning {
+  color: #ff9d90;
+}
+#dispatchHome select {
+  width: clamp(125px, 12vw, 190px);
+}
+#dispatchHome button,
+#dispatchHome select {
+  height: 33px;
+}
+#dispatchHome button {
+  padding-inline: 14px;
+}
+#dispatchHome button:enabled {
+  cursor: pointer;
+}
+#dispatchHome {
+  min-width: 0;
+}
+#metrics canvas {
+  display: block;
+  width: 90%;
+  margin: 0;
+  height: 25px;
+}
+#twin #metrics {
+  padding: 8px 0;
+}
+#twin {
+  grid-template-rows: auto minmax(0, 1fr) clamp(92px, 12vh, 120px);
+}
+@media (min-width: 976px) {
+  .trace {
+    flex-basis: 37%;
+  }
+  .asset img {
+    max-height: 150px;
+  }
+  .asset .unitType {
+    display: block;
+  }
+  .asset {
+    padding: 10px 12px;
+  }
+}
+@media (max-width: 1150px) {
+  #dispatchHome label {
+    display: none;
+  }
+  .dispatchBar {
+    padding: 9px;
+  }
+  .asset .unitType {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .dispatchBar {
+    gap: 5px;
+    padding: 6px;
+  }
+  #dispatchId {
+    font-size: 11px;
+    padding-right: 5px;
+  }
+  #dispatchHome {
+    flex: 1;
+  }
+  #dispatchHome select {
+    width: 70px;
+    flex: 1;
+    font-size: 11px;
+  }
+  #dispatchHome #dispatch {
+    gap: 4px;
+    margin: 0;
+  }
+  #dispatchHome button {
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  #dispatchHome button svg {
+    display: none;
+  }
+  .dispatchBar #rock {
+    padding: 0 6px;
+    font-size: 11px;
+  }
+  .center {
+    height: 475px;
+  }
+  #twin {
+    grid-template-rows: auto minmax(0, 1fr) 66px;
+  }
+  #metrics canvas {
+    display: none;
+  }
+}
+#pins .station[id^='p-rock-'] {
+  font-size: 16px;
+  line-height: 18px;
+  min-width: 21px;
+  padding: 0;
+  border-radius: 99px;
+  color: #ffb1a7;
+  background: #5f231e;
+  border: 1px solid #fa766b;
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 2;
+}
+#roadEditor {
+  width: min(910px, 96vw);
+  max-width: none;
+  padding: 22px;
+  border-color: #344759;
+  box-shadow: 0 25px 120px #0009;
+}
+#roadEditor::backdrop {
+  background: #020912bf;
+  backdrop-filter: blur(4px);
+}
+.roadTitle,
+.roadActions,
+.roadBottom {
+  justify-content: space-between;
+}
+.roadTitle strong {
+  font-size: 12px;
+  color: var(--cyan);
+}
+.roadTitle h2 {
+  font-size: 19px;
+}
+.roadTitle svg {
+  color: var(--gold);
+}
+#roadEditor p {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #bdcddd;
+  margin: 9px 0 15px;
+}
+#roadEditor #roadMsg {
+  margin: 14px 0;
+}
+#roadEditor #roadMsg.roadWarning {
+  color: #ffa093;
+}
+.roadLayout {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  gap: 16px;
+  align-items: center;
+}
+.roadMap {
+  position: relative;
+  aspect-ratio: 1180/740;
+  background: radial-gradient(ellipse at center, #142533, #0a141e);
+  border: 1px solid #273849;
+  border-radius: 10px;
+  overflow: hidden;
+}
+#roadEditor .roadMap svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.roadMap button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #123b48;
+  border: 1.5px solid #69d8eb;
+  color: #e5faff;
+  min-width: 0;
+  width: clamp(18px, 2.55vw, 24px);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  font-size: 11px;
+  box-shadow: 0 2px 7px #000a;
+}
+.roadList {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.roadList h3 {
+  grid-column: 1/-1;
+  color: #9cafc1;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin: 4px 0 2px;
+}
+.roadList button {
+  padding: 0 8px;
+  font-size: 12px;
+  justify-content: flex-start;
+  gap: 6px;
+  background: #14212f;
+  height: 38px;
+  text-align: left;
+}
+.roadList b {
+  font-size: 10px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 100%;
+  color: #8ce6f8;
+  background: #1c3947;
+}
+.roadList span {
+  margin-left: auto;
+  font-size: 11px;
+  color: #94d7eb;
+}
+.roadList button[aria-pressed='true'] {
+  background: #392524;
+  border-color: #93524a;
+}
+.roadList button[aria-pressed='true'] b,
+.roadMap button[aria-pressed='true'] {
+  background: #b13e33;
+  border-color: #ff998c;
+  color: white;
+}
+.roadList button[aria-pressed='true'] span {
+  color: #ff9e91;
+}
+.roadLayout button:hover {
+  border-color: var(--gold);
+}
+#clearRocks:disabled {
+  opacity: 0.45;
+}
+#roadsDone {
+  padding: 0 28px;
+}
+@media (max-width: 850px) {
+  .roadLayout {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  #roadEditor {
+    width: min(480px, 96vw);
+    padding: 13px;
+  }
+  .roadMap {
+    max-width: 370px;
+    width: 100%;
+    margin: auto;
+  }
+  .roadMap button {
+    width: 19px;
+    font-size: 10px;
+  }
+  .roadList button {
+    font-size: 11px;
+    gap: 4px;
+    padding: 0 5px;
+    height: 33px;
+  }
+  .roadList {
+    gap: 4px;
+  }
+  .roadList button span {
+    font-size: 10px;
+  }
+  .roadList b {
+    flex: none;
+  }
+  .roadTitle h2 {
+    font-size: 16px;
+  }
+}
+.routeNow {
+  display: grid;
+  gap: 6px;
+  border-left: 3px solid var(--mint);
+  background: linear-gradient(90deg, #173139, #14232e55);
+  border-radius: 2px 8px 8px 2px;
+  padding: 11px 12px;
+}
+.routeNow strong {
+  font-size: 17px;
+  letter-spacing: -0.3px;
+  color: #95f3d9;
+}
+.routeNow span {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #cbdae8;
+}
+.roadBottom {
+  margin-top: auto;
+  border-top: 1px solid #2b3946;
+  padding-top: 10px;
+  font-size: 12px;
+  color: #bccdda;
+}
+.hardwareFlow {
+  padding: 14px 16px;
+}
+#signalFrame {
+  font-size: 11px;
+  color: #9ab1c6;
+}
+#signalParts {
+  margin: 10px 0 12px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#signalParts button {
+  font-size: 12px;
+  font-weight: 500;
+  flex: 1 0 auto;
+  background: #172330;
+  min-height: 31px;
+  padding: 0 10px;
+  border: 1px solid #2f4455;
+  border-radius: 7px;
+  color: #c6d6e7;
+}
+#signalParts button:hover {
+  background: #21364a;
+}
+#signalParts button[aria-pressed='true'] {
+  background: #183a46;
+  color: #84e6f8;
+  border-color: #408ca4;
+}
+.signalCols {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  gap: 14px;
+}
+.signalCols > div {
+  padding: 0 12px 0 0;
+}
+.signalCols > div + div {
+  border-left: 1px solid #293949;
+  padding-left: 18px;
+}
+.signalCols small {
+  display: block;
+  text-transform: uppercase;
+  font-size: 10px;
+  color: #9cafc1;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+}
+.signalCols strong {
+  display: block;
+  color: var(--cyan);
+  font-size: 15px;
+  margin: 5px 0;
+}
+.signalCols > div:nth-child(2) strong {
+  color: var(--gold);
+}
+.signalCols > div:nth-child(3) strong {
+  color: var(--mint);
+}
+.signalCols p {
+  font-size: 12px;
+  color: #c0cddd;
+  line-height: 1.5;
+}
+@media (max-width: 700px) {
+  .signalCols {
+    grid-template-columns: 1fr;
+  }
+  .signalCols > div + div {
+    border: none;
+    border-top: 1px solid #293949;
+    padding: 10px 0 0;
+  }
+  .hardwareFlow .csHead {
+    justify-content: start;
+    flex-wrap: wrap;
+  }
+  #signalParts {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #signalParts button {
+    padding: 2px;
+    font-size: 11px;
+  }
+}
+
+#roadEditor .roadMap svg {
+  position: absolute;
+  inset: 0;
+}
+.roadMap button {
+  width: clamp(17px, 2.4vw, 21px);
+}
+@media (max-width: 850px) {
+  .roadMap button {
+    width: clamp(15px, 4.3vw, 18px);
+  }
+}
+
+@media (max-width: 420px) {
+  #control #csTest {
+    max-width: 108px;
+  }
+  #control #csSlot #dispatch label svg {
+    display: none;
+  }
+  #control .csTop #dispatch {
+    gap: 5px;
+  }
+  #control .csTop #dispatch button svg {
+    display: none;
+  }
 }

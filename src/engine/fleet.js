@@ -1,3 +1,6 @@
+import { sites, bayBlocked } from '../world/obstacles.js';
+import { setDetour } from '../planning/detours.js';
+import { capture } from './frames.js';
 import { resumeStation } from '../control/stations.js';
 import { bayEdges, destinations, retarget } from '../planning/destination.js';
 import { createSimulation, STEP_SECONDS as dt } from '../simulation/workflow.js';
@@ -5,22 +8,26 @@ import { profiles, channels, phase, locations } from './catalog.js';
 import { measure } from './signals.js';
 import { dispatch, bayOwner } from './traffic.js';
 
-export function newFleet(roadAt) {
+export function newFleet(roadAt, testRun = false) {
   const fleet = {
     time: 0,
     ticks: 0,
     rock: false,
+    rocks: [],
+    points: [],
+    bypassClosed: false,
     roadAt,
-    assets: profiles.map((p, i) => {
+    assets: (testRun ? profiles.slice(0, 1) : profiles).map((p, i) => {
       const run = createSimulation('clear', roadAt);
       run.truck.limit = p.max;
-      for (let j = 0; j < [7, 32, 55][i] * 60; j++) run.step();
+      if (!testRun) for (let j = 0; j < [7, 32, 55][i] * 60; j++) run.step();
       const a = {
         p,
         index: i,
         run,
         log: [],
         history: [],
+        frames: [],
         channels: channels(p),
         fuel: 78 - i * 13,
         distance: 0,
@@ -28,17 +35,19 @@ export function newFleet(roadAt) {
         trips: 0,
         now: 0,
         request: false,
+
+        speedCap: null,
         mission: null,
         draft: '',
         pending: null,
         arrival: null,
       };
-      a.values = measure(a, 0);
+      if (!testRun) a.values = measure(a, 0);
       return a;
     }),
   };
   for (const a of fleet.assets) Object.defineProperty(a, 'fleet', { value: fleet });
-  for (let i = 0; i < 1200; i++) advance(fleet);
+  for (let i = 0; i < (testRun ? 0 : 1200); i++) advance(fleet);
   return fleet;
 }
 
@@ -62,10 +71,11 @@ export function destinationIssue(a, target) {
   if (a.mission || a.pending || a.request)
     return 'Release ' + a.p.id + ' before assigning a new destination';
   const t = a.run.truck;
-  if (t.leaving || t.mergeWait || t.route[0]?.bay)
+  if (t.leaving || t.mergeWait || t.route[0]?.base || t.route.some((e) => e.pass))
     return 'Wait for ' + a.p.id + ' to rejoin the road';
   if (target === 'south' && a.fleet.rock) return 'Clear the main lane to reach South bay';
   if (bayEdges[target]) {
+    if (bayBlocked(a.fleet, bayEdges[target])) return locations[target] + ' is blocked by a rock';
     const owner = bayOwner(a.fleet, bayEdges[target]);
     if (owner) return locations[target] + ' reserved by ' + owner.p.id;
   }
@@ -108,6 +118,7 @@ export function releaseDestination(a) {
     else if (t.s <= edge.entry) t.route[0] = edge.base;
     else t.leaving = true;
   }
+  if (edge?.returnEdge?.bay) t.route[0] = { ...edge, returnEdge: edge.base };
   if (active && edge) retarget(t, t.cargo ? 'dump' : 'load');
   t.direct = false;
   if (!edge) resumeStation(t, (msg) => event(a, msg));
@@ -118,39 +129,86 @@ export function requestStop(a) {
   const t = a.run.truck;
   if (a.mission || a.pending) return false;
   if (a.request) return releaseDestination(a);
-  if (t.leaving || t.mergeWait || t.route[0]?.bay) return false;
+  if (t.leaving || t.mergeWait || t.route[0]?.base || t.route.some((e) => e.pass)) return false;
   a.request = true;
   a.draft = '';
   event(a, 'Stop requested · next free bay');
   return true;
 }
 
-// A new road closure cannot appear beneath a truck or beyond its last turn.
-export function rock(fleet) {
-  if (
-    !fleet.rock &&
-    fleet.assets.some((a) => {
+// Scenario edits are atomic and never place a rock under a moving truck.
+export function toggleSite(fleet, id) {
+  const site = sites[id];
+  if (!Object.hasOwn(sites, id)) return 'Unknown road section';
+  const remove = fleet.rocks.includes(id);
+  if (!remove) {
+    const owner = site.edge.bay && bayOwner(fleet, site.edge);
+    if (owner) return site.label + ' is reserved by ' + owner.p.id + '.';
+    for (const a of fleet.assets) {
       const t = a.run.truck,
         e = t.route[0];
-      return (
-        a.pending === 'south' ||
-        a.mission === 'south' ||
-        e?.name === 'main' ||
-        (e?.to === 'A' && !t.diverted && t.s > 75)
-      );
-    })
-  )
-    return false;
-  fleet.rock = !fleet.rock;
-  for (const a of fleet.assets) {
-    a.run.scene.rock = fleet.rock ? [531, 574] : null;
-    a.run.truck.nextScan = 0;
-    event(a, fleet.rock ? 'Main lane obstructed' : 'Main lane cleared', fleet.rock ? 'warn' : 'ok');
+      if (
+        id === 'main' &&
+        (a.pending === 'south' ||
+          a.mission === 'south' ||
+          e?.name === 'main' ||
+          (e?.to === 'A' && !t.diverted && t.s > 75 && !t.mainSeen))
+      )
+        return 'Keep the South approach clear for ' + a.p.id + '.';
+      if (
+        id === 'bypass' &&
+        (e?.name === 'bypass' ||
+          (e?.to === 'A' && t.route[1]?.name === 'bypass' && t.s > 75 && t.v > 0))
+      )
+        return 'Wait for ' + a.p.id + ' to leave the inner tunnel.';
+      if (
+        site.alternate &&
+        e &&
+        (e.base || e) === site.edge &&
+        !e.pass &&
+        e.bay !== site.alternate &&
+        t.s + (t.v * t.v) / 60 > bayEdges[site.alternate.toLowerCase()].entry &&
+        (t.s > bayEdges[site.alternate.toLowerCase()].entry ||
+          bayOwner(fleet, bayEdges[site.alternate.toLowerCase()]) ||
+          bayBlocked(fleet, bayEdges[site.alternate.toLowerCase()])) &&
+        t.s < site.s
+      )
+        return (
+          a.p.id + ' has passed the ' + site.alternate + ' turn. Wait for it to clear the road.'
+        );
+      const distance = Math.hypot(t.pose.x - site.x, t.pose.y - site.y);
+      if (distance < 62 + (t.v * t.v) / 60) return a.p.id + ' is too close. Wait for it to pass.';
+    }
   }
-  return true;
+  fleet.rocks = remove ? fleet.rocks.filter((key) => key !== id) : [...fleet.rocks, id];
+  fleet.rock = fleet.rocks.includes('main');
+  fleet.bypassClosed = fleet.rocks.includes('bypass');
+  fleet.points = fleet.rocks.map((k) => [sites[k].x, sites[k].y]);
+  for (const a of fleet.assets) {
+    updateScene(a, fleet);
+    const t = a.run.truck;
+    if (!fleet.rock) t.mainSeen = false;
+    t.nextScan = 0;
+    event(a, site.label + (remove ? ' cleared' : ' obstructed'), remove ? 'ok' : 'warn');
+  }
+  return '';
+}
+function updateScene(a, fleet) {
+  a.run.scene.rocks = fleet.points;
+  a.run.scene.rock = fleet.points[0] || null;
+}
+export function rock(fleet) {
+  return !toggleSite(fleet, 'main');
+}
+export function setSpeedCap(a, value) {
+  if (value !== null && ![4, 8, 12].includes(value)) throw new Error('Unknown speed limit');
+  a.speedCap = value;
+  event(a, value === null ? 'Truck speed limit restored' : 'Speed cap · ' + value + ' km/h');
 }
 export function status(a) {
   const t = a.run.truck;
+  if (t.noRoute) return 'No route';
+  if (t.route[0]?.pass && t.state === 'drive' && t.control?.target > 0) return 'Detour';
   if (t.mergeWait) return 'Yielding';
   if (t.parked) return a.mission ? 'Holding' : 'Parked';
   if (t.control?.target === 0 && t.control?.reason.startsWith('Spacing'))
@@ -168,8 +226,9 @@ export function advance(fleet) {
       const prev = a.run.truck;
       a.run = createSimulation('clear', fleet.roadAt);
       a.run.truck.pose = prev.pose;
+      a.run.truck.steer = prev.steer;
       a.run.truck.odo = prev.odo;
-      if (fleet.rock) a.run.scene.rock = [531, 574];
+      updateScene(a, fleet);
     }
     if (a.pending && a.run.truck.route.length) begin(a, a.pending);
   }
@@ -177,10 +236,16 @@ export function advance(fleet) {
   for (const a of fleet.assets) {
     const t = a.run.truck,
       old = t.state;
-    t.limit = a.p.max;
+
+    t.bypassClosed = fleet.bypassClosed;
+    t.limit = Math.min(a.p.max, a.speedCap === null ? Infinity : a.speedCap / 0.36);
+    setDetour(fleet, a);
     a.run.step();
+    if (t.detourChanged)
+      event(a, 'Passing via ' + t.route.find((e) => e.pass)?.pass + ' bay', 'warn');
     if (a.mission === t.target && (!t.route.length || t.parked)) reached(a, t.target);
-    a.distance += (t.v * dt) / 10;
+    const frame = capture(a, fleet);
+    a.distance += frame.travel;
     const c = t.control;
     if (old !== t.state) {
       if (t.state === 'lower') {
@@ -191,7 +256,7 @@ export function advance(fleet) {
       if (t.state === 'loading') event(a, 'Excavator loading');
       if (old === 'loading' && t.state === 'drive')
         event(a, 'Loaded · heading to ' + locations[a.pending || t.target], 'ok');
-      if (t.state === 'replan') event(a, 'Bypass selected', 'warn');
+      if (t.state === 'replan' && t.diverted) event(a, 'Bypass selected', 'warn');
       if (t.state === 'parked') event(a, t.route[0].bay + ' bay · lane clear', 'ok');
       if (t.state === 'merge') event(a, 'Gap clear · rejoining', 'ok');
     }

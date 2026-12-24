@@ -42,6 +42,7 @@ export function routeDistance(t) {
   let distance = -t.s;
   for (const e of t.route) {
     if (e.bay && !t.leaving) return Math.max(0, distance + e.stop);
+    if (e.returnEdge?.bay) return Math.max(0, distance + e.join + e.returnEdge.stop - e.exit);
     distance += e.len;
   }
   return Math.max(0, distance);

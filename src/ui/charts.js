@@ -144,7 +144,7 @@ export function map(canvas, fleet, index) {
     [962, 574],
   ])
     g.fillRect(X(x) - 3, Y(y) - 3, 6, 6);
-  if (fleet.rock) dot(g, X(531), Y(574), 4, red);
+  for (const [x, y] of fleet.points) dot(g, X(x), Y(y), 4, red);
   for (const a of fleet.assets) {
     const p = a.run.truck.pose,
       x = X(p.x),

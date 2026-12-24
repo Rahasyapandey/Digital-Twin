@@ -10,14 +10,17 @@ export function castRay(roadAt, origin, heading, limit, rock = null) {
   const dx = Math.cos(heading),
     dy = Math.sin(heading);
   let rockDistance = Infinity;
-  if (rock) {
-    const x = rock[0] - origin.x,
-      y = rock[1] - origin.y;
+  for (const point of !rock ? [] : typeof rock[0] === 'number' ? [rock] : rock) {
+    const x = point[0] - origin.x,
+      y = point[1] - origin.y;
     const across = x * dy - y * dx,
       along = x * dx + y * dy;
     const radius = 14;
     if (Math.abs(across) < radius && along > 0)
-      rockDistance = Math.max(0, along - Math.sqrt(radius * radius - across * across));
+      rockDistance = Math.min(
+        rockDistance,
+        Math.max(0, along - Math.sqrt(radius * radius - across * across)),
+      );
   }
   for (let d = 1; d < limit; d += 2) {
     if (d >= rockDistance) return { distance: rockDistance, hit: true };
@@ -26,7 +29,7 @@ export function castRay(roadAt, origin, heading, limit, rock = null) {
   return { distance: limit, hit: false };
 }
 
-// Only this sensor stage receives the simulated rock coordinates.
+// Perception receives ray measurements. Rocks are sampled here, never in detection.
 export function readSensors({ pose, t }, scene, roadAt) {
   const dust = scene.dust && pose.y > 488 && pose.x < 720;
   const scans = devices.map(({ key, offset, yaw, halfFov, steps, maxRange }) => {
@@ -36,7 +39,7 @@ export function readSensors({ pose, t }, scene, roadAt) {
     for (let i = 0; i <= steps; i++) {
       const bearing = (halfFov * ((2 * i) / steps - 1) * Math.PI) / 180;
       const heading = pose.a + yaw + bearing;
-      const { distance, hit } = castRay(roadAt, src, heading, limit, scene.rock);
+      const { distance, hit } = castRay(roadAt, src, heading, limit, scene.rocks ?? scene.rock);
       rays.push({ heading, bearing, distance, hit });
     }
     return { key, src, limit, rays };

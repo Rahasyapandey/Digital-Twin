@@ -1,5 +1,6 @@
 import {
   createElement,
+  Cpu,
   Box,
   Activity,
   Wrench,
@@ -45,6 +46,7 @@ import {
 } from 'lucide';
 const icons = {
   box: Box,
+  control: Cpu,
   activity: Activity,
   wrench: Wrench,
   pause: Pause,

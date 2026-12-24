@@ -1,3 +1,4 @@
+import { sites } from '../world/obstacles.js';
 import * as T from 'three';
 import { buildMine } from '../scene3d/models/mine.js';
 import { excavator } from '../scene3d/models/excavator.js';
@@ -45,12 +46,14 @@ export function mineWorld(roadAt) {
   group.add(ground);
   const loader = new T.Mesh(new T.BufferGeometry(), mat);
   group.add(loader);
-  const rock = new T.Mesh(
-    new T.DodecahedronGeometry(1.54),
-    new T.MeshStandardMaterial({ color: 0xee5436 }),
-  );
-  rock.position.copy(point(531, 574, 1));
-  group.add(rock);
+  const stone = new T.DodecahedronGeometry(1.45);
+  const material = new T.MeshStandardMaterial({ color: 0xee5436 });
+  const rocks = Object.values(sites).map((site) => {
+    const rock = new T.Mesh(stone, material);
+    rock.position.copy(point(site.x, site.y, 1));
+    group.add(rock);
+    return { id: site.id, rock };
+  });
   const routes = [...edges, ...spurs].map((e) => {
     const path = new T.CatmullRomCurve3(e.pts.map((p) => point(p.x, p.y, 0.116)));
     const mesh = new T.Mesh(
@@ -76,11 +79,15 @@ export function mineWorld(roadAt) {
       loader.geometry.dispose();
       loader.geometry = convert(meshData());
     }
-    rock.visible = fleet.rock;
+    for (const { id, rock } of rocks) rock.visible = fleet.rocks.includes(id);
     const truck = active.run.truck;
     for (const { e, mesh, stopCount } of routes) {
-      mesh.visible = truck.route.includes(e);
-      mesh.geometry.setDrawRange(0, truck.leaving ? Infinity : stopCount);
+      const closed = fleet.bypassClosed && e.name === 'bypass';
+      const passing = truck.route.some((r) => r.via === e);
+      mesh.visible =
+        closed || passing || (truck.noRoute ? e === truck.route[0] : truck.route.includes(e));
+      mesh.material.color.setHex(closed ? 0xff7368 : 0x3ef9e4);
+      mesh.geometry.setDrawRange(0, truck.leaving || passing ? Infinity : stopCount);
     }
     const pos = [],
       colors = [];

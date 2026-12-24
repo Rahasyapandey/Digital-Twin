@@ -1,9 +1,11 @@
+import { applyActuators } from '../control/actuators.js';
 import { edges, sample } from '../world/route-map.js';
 import { scenarios } from '../world/scenarios.js';
 import { readSensors } from '../sensors/range.js';
 import { updateMotion } from '../sensors/motion.js';
 import { perceive } from '../perception/perceive.js';
 import { plan } from '../planning/shortest-path.js';
+import { applyJunction } from '../planning/junction.js';
 import { drive } from '../control/drive.js';
 import { command, observe } from '../control/guidance.js';
 import { park } from '../control/stations.js';
@@ -47,6 +49,7 @@ export function createSimulation(mode, roadAt, autoRoute = true) {
   function scan() {
     const frame = readSensors(truck, scene, roadAt);
     const result = perceive(frame, roadAt, truck.route, truck.s);
+    result.evidence.at = frame.time;
     Object.assign(truck, result);
   }
   function toggleObstacle() {
@@ -62,25 +65,38 @@ export function createSimulation(mode, roadAt, autoRoute = true) {
   function step(dt = STEP_SECONDS) {
     if (truck.state === 'complete') return;
     truck.t += dt;
-    truck.odo = (truck.odo || 0) + truck.v * dt;
+
     const previousSpeed = truck.v,
       previousHeading = truck.pose.a;
     if (truck.t > 3600 && rows.length > 36000) rows.splice(0, 1000);
 
+    applyJunction(truck);
     // 1. Obtain a fresh perception result at each sensor sample.
     if (!truck.nextScan || truck.t >= truck.nextScan) {
       scan();
       truck.nextScan = truck.t + (SCAN_SECONDS - CLOCK_TOLERANCE);
     }
+    truck.before = {
+      path: truck.route.slice(),
+      progress: truck.s,
+      target: truck.target,
+      known: !!truck.mainSeen,
+      leaving: !!truck.leaving,
+      wait: truck.wait,
+      parked: !!truck.parked,
+      bedBefore: truck.bed,
+      cargoBefore: truck.cargo,
+    };
     // 2. Move along the assigned route or handle the current station.
     if (truck.route.length) drive(truck, dt, autoRoute, note, scan);
     else {
       park(truck, dt, note);
       truck.control = command(truck, observe(truck), dt, 0, true);
-      truck.steer = 0;
+      applyActuators(truck, truck.control, dt);
     }
 
     // 3. Measure the resulting motion, then persist the current CSV sample.
+    truck.odo = (truck.odo || 0) + truck.control.actuation.distance;
     updateMotion(truck, previousSpeed, previousHeading, dt);
     if (truck.t >= truck.timeSample || truck.state === 'complete') {
       rows.push(telemetryRow(truck, scene));

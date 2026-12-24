@@ -1,3 +1,4 @@
+import { applyActuators } from './actuators.js';
 import { gpsFix, toLocal } from '../sensors/gps.js';
 import { angle, clamp } from '../shared/math.js';
 import { sample } from '../world/route-map.js';
@@ -22,6 +23,7 @@ export function observe(t) {
     steer: t.steer || 0,
     gap: t.gap ?? Infinity,
     obstacle: t.block,
+    noRoute: !!t.noRoute,
     range: t.range,
     evidence: t.evidence,
   };
@@ -50,12 +52,14 @@ export function command(t, obs, dt, remaining, atStation = false) {
   const arrival = Math.sqrt(2 * 20 * Math.max(0, remaining));
   const cruise = Math.min(t.limit ?? 52, t.route[0]?.name === 'bypass' ? 32 : 52);
   const limits = { Arrival: arrival, Traffic: trafficLimit, Route: cruise, Curve: curveLimit };
-  const target = holding || obs.obstacle ? 0 : Math.min(...Object.values(limits));
+  const target = holding || obs.noRoute || obs.obstacle ? 0 : Math.min(...Object.values(limits));
   const limiting = holding
     ? 'Hold'
-    : obs.obstacle
-      ? 'Obstacle'
-      : Object.keys(limits).find((k) => limits[k] === target);
+    : obs.noRoute
+      ? 'No route'
+      : obs.obstacle
+        ? 'Obstacle'
+        : Object.keys(limits).find((k) => limits[k] === target);
   const effort = clamp((target - obs.speed) / dt, -31, 19);
   const turn = Math.abs(steer) < 0.035 ? 'Straight' : steer < 0 ? 'Left' : 'Right';
   let reason,
@@ -68,14 +72,18 @@ export function command(t, obs, dt, remaining, atStation = false) {
       dump: 'Unloading at crusher',
       start: 'Haul cycle complete',
     }[t.target];
+  else if (obs.noRoute) reason = t.roadHold || 'No open road ahead';
   else if (obs.obstacle) reason = 'Obstacle on planned path';
   else if (target === trafficLimit) reason = 'Spacing behind ' + t.leader;
   else if (target === arrival)
     reason = parking
       ? 'Stopping in ' + t.route[0].bay + ' bay'
-      : 'Approaching ' + { load: 'loader', dump: 'crusher', start: 'start bay' }[t.target];
+      : 'Approaching ' +
+        ({ load: 'loader', dump: 'crusher', start: 'start bay' }[t.target] ||
+          t.route.at(-1)?.bay + ' bay');
   else if (parking && t.s >= t.route[0].entry) reason = 'Pulling into ' + t.route[0].bay + ' bay';
   else if (t.leaving) reason = 'Rejoining haul road';
+  else if (t.route[0]?.pass) reason = 'Passing via ' + t.route[0].pass + ' bay';
   else if (t.diverted) reason = 'Following the bypass';
   else
     reason =
@@ -109,9 +117,7 @@ export function command(t, obs, dt, remaining, atStation = false) {
 
 // Integrate the commands. The route supplies a waypoint, never the new pose.
 export function move(t, c, dt) {
-  t.steer += clamp(((c.steer - t.steer) * dt) / 0.1, -2.4 * dt, 2.4 * dt);
-  t.v = Math.max(0, t.v + c.effort * dt);
-  const distance = t.v * dt;
+  const { distance } = applyActuators(t, c, dt);
   const delta = (distance * Math.tan(t.steer)) / axle;
   const p = t.pose;
   p.x += distance * Math.cos(p.a + delta / 2);

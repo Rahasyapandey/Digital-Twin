@@ -283,8 +283,13 @@ export function studio(canvas, assets, roadAt, callbacks) {
         }
         points.push({ ...p, id, label: id + ' BAY', stand });
       }
-      if (callbacks.fleet.rock)
-        points.push({ ...project(mine.point(531, 574, 3)), label: 'ROCK', id: 'rock' });
+      callbacks.fleet.points.forEach(([x, y], i) =>
+        points.push({
+          ...project(mine.point(x, y, 3)),
+          label: '×',
+          id: 'rock-' + callbacks.fleet.rocks[i],
+        }),
+      );
     }
     return points;
   }

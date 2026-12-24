@@ -1,3 +1,4 @@
+import { bayBlocked } from '../world/obstacles.js';
 import { edges, spurs } from '../world/route-map.js';
 const road = edges.filter((e) => e.name !== 'bypass');
 const length = road.reduce((s, e) => s + e.len, 0);
@@ -13,7 +14,7 @@ function location(a) {
   for (const e of road) {
     if (e === base) {
       let s = t.s;
-      if (edge.bay && s > edge.entry)
+      if (edge.base && s > edge.entry)
         s = edge.entry + ((s - edge.entry) * (edge.exit - edge.entry)) / (edge.join - edge.entry);
       return { a, d: offset + s, edge: base, s };
     }
@@ -51,7 +52,11 @@ export function separation(self, other) {
 export function bayOwner(fleet, edge) {
   const key = edge.bay.toLowerCase();
   return fleet.assets.find(
-    (b) => b.mission === key || b.pending === key || b.run.truck.route[0] === edge,
+    (b) =>
+      b.mission === key ||
+      b.pending === key ||
+      b.run.truck.route[0] === edge ||
+      b.run.truck.route.some((r) => r.via === edge || r.returnEdge === edge),
   );
 }
 
@@ -62,12 +67,13 @@ export function dispatch(fleet) {
   for (const a of assets) {
     const t = a.run.truck,
       edge = t.route[0];
-    if (a.request && !a.mission && !a.pending && edge && !edge.bay) {
+    if (a.request && !a.mission && !a.pending && edge && !edge.base) {
       const free = spurs.find(
         (e) =>
           e.base === edge &&
           t.s <= e.entry &&
           !bayOwner(fleet, e) &&
+          !bayBlocked(fleet, e) &&
           !(fleet.rock && e.name === 'main'),
       );
       if (free) t.route[0] = free;

@@ -2,10 +2,16 @@
 
 Open **index.html** in a desktop browser. All assets are bundled for offline use. The root page and **dist/index.html** are identical. The controller runs locally using three simulated trucks and a shared underground road network.
 
+## Inspect the control system
+
+Open **Control system** to inspect any of the three trucks one 60 Hz step at a time. For a repeatable experiment, select **Test drive → Rock ahead**, then **Run until → Brake**. Choose Perception or Actuators under **Frame checks**. Expand **View source code and frame data** for the program and signals. Use **Next frame** to verify that measured speed becomes the next encoder input. **Frame CSV** exports the most recent ten simulated seconds for the selected truck.
+
+Read the [control walkthrough](docs/CONTROL-SYSTEM.md) for automatic routing, bay detours, the 20 Hz scan cycle and the seven model checks. The isolated test drive pauses the original fleet and preserves its assignments. Normal Control system and Dashboard views share the same running trucks.
+
 ## Choose a destination
 
 1. Select **HT-01**, **HT-02** or **HT-03**. Choose **North bay**, **East bay**, **South bay** or **West bay** under **Destination**, or click its name on the mine map.
-2. Press **Send**. The selected truck keeps the assignment until you release it. Its goal, GPS position and route distance appear under **Inputs**. You can switch trucks without losing any commands.
+2. Press **Send**. The selected truck keeps the assignment until you release it. Control system shows the goal and route distance on the map, with simulated GPS under **Sensor inputs**. You can switch trucks without losing any commands.
 3. Watch for **Holding**. The truck stays at zero speed with the brake applied. **Release** returns only that truck to automatic hauling. Release also works while the request is queued or the truck is travelling. The truck waits for a gap before rejoining the road.
 
 Use the four parking bays to keep the haul road clear. Each bay is reserved from the moment you send the truck until it clears the exit. A busy bay shows the assigned truck’s ID. South bay needs an open main lane.
@@ -14,15 +20,17 @@ Use the four parking bays to keep the haul road clear. Each bay is reserved from
 
 GPS is derived from the simulated map using an illustrative geographic origin. The application never reads your personal location. See the presentation guide for the coordinate conversion, parking behavior and telemetry.
 
-## Show a control decision
+## Change the mine
 
-1. Select HT-01 and choose **Left** under **Pause on…**. Read the four sections of the control loop from left to right. Use **Next step** to advance 1/60 second and see the measured heading and speed become the next inputs. **Show maths** expands all four calculations in place.
-2. Click Speed or Steering to plot the gold command against cyan feedback. Resume and select Follow for the truck camera. Inspect lets you explore the vehicle and pin a component channel.
-3. Select **Stop HT-01 at next bay**. HT-01 takes an available pull-off and remains there. Use 4× to watch HT-02 and HT-03 complete their trips. Select **Release HT-01** to request a merge. The top Pause button freezes the whole simulation.
-4. To show obstacle detection, restart and immediately pause. Select HT-03, click **Block main lane** and choose **Brake** from **Pause on…** to run until the braking decision. The controller brakes for the obstacle and the planner switches to the bypass. If the lane is occupied, wait for it to clear before placing the obstruction.
-5. Select Telemetry and filter by Control, Perception or Motion. Click a row to plot it. Export CSV saves up to five simulated minutes for all three trucks. Maintenance shows current component readings and short trends.
+1. Select **Place rocks** on Dashboard or Control system. Use the numbered map or list to select any combination of eight haul-road sites and four bay sites. Select an active site again to remove it. **Clear all** removes every rock. Click **Done** to resume the previous clock state. A paused controller applies edits on the next frame.
+2. Try **Control system → Test drive → Bay detour → Run until → Bay entry**. The direct road and inner tunnel are blocked. Watch the truck pass through South bay. Each detour reserves the bay through its exit. **Four bay detours** also blocks the East, North and West roads for a complete haul cycle.
+3. Choose **No open route** and run until **No route**. Clear the rock on South bay or the inner tunnel and step forward. A truck with a clear route can resume. A vehicle cannot jump between roads after passing the turn.
+4. Select any part under **Hardware signals**. The three columns show that component’s input, operation and output at the selected frame. Compare **Brake**, **Drive motor**, **Steering motor**, **Wheel encoder** and **Chassis**. Review earlier samples with the timeline.
+5. Dashboard shows the mine, fleet, dispatch, trends and events. **Inspect** lets you explore a truck. Select **Telemetry** to chart a channel. **Export CSV** saves up to five simulated minutes for all three trucks. Maintenance shows short trends.
 
-See [the presentation guide](docs/DEMO.md) and [the CSV dictionary](docs/telemetry-dictionary.csv). The example CSV is taken from a wall-free test with a rock on the main road.
+Rock positions are predefined. The simulator rejects placements too close to a truck or on an occupied or reserved bay. A rock on the Start approach, loader approach or upper bend can stop traffic until cleared. The truck never invents a tunnel through an unmapped area.
+
+See [the presentation guide](docs/DEMO.md) and [the CSV dictionary](docs/telemetry-dictionary.csv). The frame example uses a wall-free test with a rock on the South haul road.
 
 ## Development
 

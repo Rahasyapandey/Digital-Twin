@@ -1,5 +1,5 @@
 import { routeDistance } from '../planning/destination.js';
-import { plan } from '../planning/shortest-path.js';
+import { applyJunction } from '../planning/junction.js';
 import { station } from '../world/scenarios.js';
 import { park } from './stations.js';
 import { command, observe, move } from './guidance.js';
@@ -12,6 +12,10 @@ export function drive(t, dt, autoRoute, note, rescan) {
   t.control = command(t, obs, dt, Math.max(0, remaining));
   move(t, t.control, dt);
   if (t.parked) return;
+  if (obs.noRoute) {
+    t.state = t.v > 0 ? 'brake' : 'blocked';
+    return;
+  }
   if (obs.obstacle) {
     if (!['brake', 'blocked'].includes(t.state)) {
       note('Obstacle in lane');
@@ -19,13 +23,16 @@ export function drive(t, dt, autoRoute, note, rescan) {
     }
     t.state = t.v > 0 ? 'brake' : 'blocked';
     if (!t.v) t.wait += dt;
-    if (!t.v && autoRoute && t.wait > 1.8 && edge.to === 'A' && !t.diverted) {
-      // Replace only the closed segment, retaining the assigned bay or station.
-      t.route = [edge, ...plan('A', 'B', 'main'), ...t.route.slice(2)];
-      t.diverted = true;
+    if (!t.v && autoRoute && t.wait > 1.8 && edge.to === 'A' && !t.diverted && !t.approachBlocked) {
+      t.mainSeen = true;
+      applyJunction(t);
+      if (t.noRoute) {
+        note('No permitted route · waiting at fork');
+        return;
+      }
       t.state = 'replan';
       t.wait = 0;
-      note('Main lane closed · bypass');
+      note(t.route[1]?.pass ? 'Passing via South bay' : 'Main lane closed · bypass');
       rescan();
     }
     return;
@@ -39,8 +46,9 @@ export function drive(t, dt, autoRoute, note, rescan) {
     t.state = 'parked';
     return;
   }
-  if (t.leaving && t.s >= edge.join) {
-    t.route[0] = edge.base;
+  if ((t.leaving || edge.pass) && t.s >= edge.join) {
+    t.route[0] = edge.returnEdge || edge.base;
+    t.nextScan = 0;
     t.s = edge.exit + t.s - edge.join;
     t.leaving = false;
     t.state = 'drive';
@@ -48,7 +56,10 @@ export function drive(t, dt, autoRoute, note, rescan) {
   }
   if (t.s >= edge.len - 0.002) {
     t.route.shift();
-    if (edge.to === 'B') t.diverted = false;
+    if (edge.to === 'B') {
+      t.diverted = false;
+      t.mainSeen = false;
+    }
     t.s = Math.max(0, t.s - edge.len);
     if (!t.route.length) {
       t.v = 0;

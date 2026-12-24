@@ -1,0 +1,82 @@
+# Control system walkthrough
+
+## How to explain the project
+
+“We give the truck a destination on a pre-mapped mine. The planner selects a sequence of connected roads. The controller looks ahead on that route and uses simulated position, heading, speed and obstacle readings to request steering, throttle and braking. The virtual actuators move the simulated truck. We measure the result and feed it into the next decision.”
+
+## What to show in the review
+
+Open **Control system**. The truck selector, destination and release controls refer to the same trucks as Dashboard. A speed cap changes the maximum requested speed for that truck. Set **Truck limit** to remove the cap. When paused, changes take effect on **Next frame**. In the truck diagram, dashed gold wheels show requested steering. Cyan wheels show applied steering. The blue dot on the route is the lookahead point.
+
+Choose a **Test drive** to start a separate instance of the same vehicle model and controller. The original fleet pauses with its assignments intact. Each selection begins at Start bay, facing the loading bay, after one control step. **Return to fleet** or switch tabs to leave the test. The test is local to the Control system page.
+
+| Test | What to click | What to observe |
+| --- | --- | --- |
+| Clear roads | Select Route under Frame checks | The direct road is shorter by 25.34 m. The target is a named map point. |
+| Rock ahead | Run until → Brake, then Perception | The virtual sensors detect the rock and the speed target drops to zero. |
+| Same test | Next frame, then Feedback | The previous output speed becomes the encoder reading. |
+| Same test | Run until → Stop, then Run until → Reroute | The truck waits about 1.8 s at rest, excludes the obstructed road and replans. Step again to see motion resume. |
+| Bay detour | Run until → Bay entry | The truck uses South bay as a through road and rejoins automatically. |
+| Four bay detours | Play at 4× | The test truck visits all four through roads, loads and unloads. |
+| No open route | Run until → No route | The truck stops. Select Manage rocks, clear the inner tunnel, select Done and Next frame. |
+| Clear roads | Select Cap · 4 km/h during travel and step forward | The requested speed changes immediately. The measured speed changes gradually through the drive or brake. |
+
+The previous-frame button and timeline review stored measurements. They never drive the simulation backward. **Latest** returns to the current frame. **Play** always continues from the latest state. **Frame CSV** exports the selected truck’s latest 600 steps, up to ten simulated seconds. The general fleet export in the header samples at 5 Hz. The first frame of a test has six checks because there is no previous measurement yet.
+
+## Where the path comes from
+
+The truck begins at a known simulated position. The tunnel centre lines, junctions, stops and pull-offs are defined in `src/world/route-map.js`. A road is a directed connection between points. Its cost in Dijkstra's algorithm is the sum of distances between samples along its centre line. The route is a list of these roads. Steering uses a point a short distance ahead on that list.
+
+| Segment | Main route | Bypass route |
+| --- | ---: | ---: |
+| Start to A | 13.40 m | 13.40 m |
+| A to B | 39.90 m | 65.24 m |
+| B to loading bay | 19.40 m | 19.40 m |
+| Total | **72.70 m** | **98.04 m** |
+
+The route is automatic. The base graph uses Dijkstra to compare mapped road lengths. The direct road and the inner tunnel connect the same two junctions. The truck continues on its branch after entering it. The destination command stays active through any route change.
+
+## Why a bay detour happens
+
+- **South haul road** uses live forward scans. On a clear approach the truck sees the rock, brakes, waits about 1.8 seconds at rest and replans. The inner tunnel is the first alternative. When the tunnel is also blocked, a free South bay is the fallback. With all three blocked, the truck waits. The bay is a local fallback outside the two-road Dijkstra comparison.
+- **East, North and West** use reported closures from the rock editor. The route planner can reserve the corresponding side road before reaching a blind turn. A barrier on the bay or a reservation prevents passing. If there is no open path the truck waits and rechecks. Any current detour follows its exit even if the rock is cleared.
+- **Start, loader approach and upper bend** have no parallel route. A detected obstacle causes a stop. Clear that rock to resume. All rocks participate in range scans. Reported closures and live scan detections are different signals.
+- **Parking** and **passing** share the same geometry. A named parking assignment stops at the stand until Release. A through movement drives past the stand without parking. Both use the same bay reservation and traffic spacing model. The editor rejects a new rock at an occupied or reserved bay, too close to a truck, or after a truck has already missed its turn.
+
+The editor has one fixed point on each of eight road sections and four parking roads. Frame CSV records the active site IDs under `rock_sites`, the through road under `bay_pass`, and detected obstacles under `blocked`. An active rock can be off the selected path, so these signals can differ.
+
+The simulator uses a supplied map and ideal simulated localization. GPS coordinates are generated from model position. There is no live underground GPS, real mine survey, simultaneous localization and mapping (SLAM), learned path or physical truck interface. A new mine would first need a map, allowed connections, stops and a position in that coordinate system. Unmapped tunnels cannot be discovered in this version.
+
+## Example from an actual run
+
+In **Rock ahead**, choose **Run until → Brake**. The included `examples/junction-frames.csv` records a deterministic run with a clear wall mask and the same simulated rock. Values below are rounded.
+
+| Frame | Input | Command and simulated response |
+| --- | --- | --- |
+| 129 | Closest candidate 20.78 m | Outside the 20.60 m threshold. Speed reaches 14.71 km/h. |
+| 130 | Candidate 20.57 m on the path, encoder 14.71 km/h | Target 0, brake 100%. Speed falls to 14.52 km/h. Movement is 67.22 mm. |
+| 131 | Encoder now 14.52 km/h | Braking continues. Speed reaches 14.33 km/h. |
+| 210 | Encoder 0 km/h | The controller commands Stop and holds the brake. |
+| 317 | Obstacle still present | The planner selects the bypass. The next step uses the revised route. |
+
+At frame 130 the requested deceleration is 3.1 m/s². Over 1/60 second the speed falls by 3.1 × 3.6 / 60 = 0.186 km/h. The model moves 14.52 / 3.6 / 60 = 0.06722 m. The screen shows both the target and the resulting speed.
+
+## Read the hardware signals
+
+Choose a component at **Hardware signals**. Each selection shows the same captured frame as the map and validation checks. Try **Brake** on frame 130, **Wheel encoder** on frame 131, then **Steering motor** and **Chassis** during a turn. During unloading, **Dump bed** shows the scripted hoist and payload response. These are software models. There is no live vehicle bus.
+
+## How a single step works
+
+Select any **Frame check** and expand **View source code and frame data** to see the JavaScript extracted during the build next to the values for that frame. Distances inside the simulation use decimetres. The interface converts them to metres. One control step is 16.67 ms of simulated time, independent of the screen's render rate.
+
+| Stage | Software action | Code under src |
+| --- | --- | --- |
+| Sensors | Scan virtual surfaces at 20 Hz and rescan on route or obstacle changes. Read position, IMU heading, wheel speed, wheel angle and fleet gap at 60 Hz. | sensors/range.js, sensors/gps.js, simulation/workflow.js |
+| Perception | Compare rays with expected wall returns. Test candidate overlap with the selected route and check the stop threshold. Rear readings are for monitoring. | perception/detection.js, perception/perceive.js |
+| Route | Compare permitted directed connections. Each parking destination has a defined pull-off. | planning/shortest-path.js, planning/junction.js, planning/detours.js, planning/destination.js |
+| Controller | Pure pursuit computes steering. Choose the lowest speed bound from route, curve, arrival and traffic. A hold, blocked road or detected hazard overrides the target to zero. | control/guidance.js, control/drive.js |
+| Actuators | Apply rate-limited steering. Convert throttle and brake percentages into acceleration and deceleration with brake priority. | control/actuators.js |
+| Motion | Integrate speed, yaw and position using a simplified bicycle model. Project onto the path to find progress. Stop at a station or bay boundary. | control/guidance.js, sensors/motion.js |
+| Feedback | Compare the last measured state to the current input. The new state supplies the next step. | engine/frames.js, engine/fleet.js |
+
+The seven checks test internal consistency of readings, detection rules, mapped connections, requested controls, actuator values, integrated motion and feedback. A mismatch appears as **Review**. **Run until → Check failed** pauses on a mismatch. Passing these checks does not establish real-world braking performance, sensor accuracy or physical vehicle safety. The virtual wheel encoder, IMU and location all come from simulator state. Fleet spacing uses shared model positions.

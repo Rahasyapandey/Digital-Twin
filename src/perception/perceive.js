@@ -33,6 +33,13 @@ export function perceive(frame, roadAt, route, offset) {
   const block = frame.quality === 'Lost' || (inPath && range < STOP_RANGE);
   // Store the displayed central readings with the same observation used for control.
   const central = {};
+  // Retain the closest unexpected forward ray, or the centre beam for a clear scan.
+  const front = detections.scans.find((s) => s.key === 'front');
+  let example = {
+    key: 'front',
+    index: Math.floor(front.rays.length / 2),
+    ...front.rays[Math.floor(front.rays.length / 2)],
+  };
   let compared = 0,
     candidates = 0;
   for (const scan of detections.scans) {
@@ -40,7 +47,11 @@ export function perceive(frame, roadAt, route, offset) {
     central[scan.key] = Math.min(...scan.rays.slice(mid - 2, mid + 3).map((r) => r.distance)) / 10;
     if (scan.key !== 'rear') {
       compared += scan.rays.length;
-      candidates += scan.rays.filter((r) => r.hazard).length;
+      scan.rays.forEach((r, index) => {
+        if (!r.hazard) return;
+        candidates++;
+        if (!example.hazard || r.ahead < example.ahead) example = { key: scan.key, index, ...r };
+      });
     }
   }
   return {
@@ -50,6 +61,7 @@ export function perceive(frame, roadAt, route, offset) {
     block,
     evidence: {
       central,
+      example,
       compared,
       candidates,
       inPath,

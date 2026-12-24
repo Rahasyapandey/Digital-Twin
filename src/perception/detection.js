@@ -13,6 +13,7 @@ export function detectObstacles(frame, roadAt) {
       if (hazard && (nearest[key] === null || ahead < nearest[key])) nearest[key] = ahead;
       return {
         distance,
+        expected,
         x: src.x + distance * Math.cos(heading),
         y: src.y + distance * Math.sin(heading),
         ahead,
