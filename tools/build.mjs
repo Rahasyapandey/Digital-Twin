@@ -13,6 +13,7 @@ const inspected = [
   'control/actuators',
   'sensors/motion',
   'engine/frames',
+  'engine/schedule',
 ];
 const readable = Object.fromEntries(
   await Promise.all(inspected.map(async (id) => [id, await readFile('src/' + id + '.js', 'utf8')])),

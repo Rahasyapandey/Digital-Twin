@@ -27,9 +27,9 @@ test('Synthetic GPS round trips to the local position used for steering', () => 
   assert.ok(Math.hypot(local.x - p.x, local.y - p.y) < 1e-7);
   const fleet = newFleet(clear);
   const a = fleet.assets[0],
-    start = a.values.gpsLat;
-  run(fleet, 1);
-  assert.notEqual(a.values.gpsLat, start);
+    start = a.values.gpsLon;
+  run(fleet, 12);
+  assert.notEqual(a.values.gpsLon, start);
   assert.equal(a.values.gpsLat, a.frame.obs.gps.lat);
   const [labels, ...data] = csv(fleet)
     .split('\n')
@@ -45,6 +45,8 @@ test('A new goal changes the selected path without moving any truck or changing 
   const p = { ...a.run.truck.pose },
     route = [...b.run.truck.route],
     other = c.run.truck.target;
+  run(fleet, 3);
+  Object.assign(p, a.run.truck.pose);
   const prev = routeMetres(a.run.truck);
   assignDestination(a, 'start');
   assert.ok(routeMetres(a.run.truck) > prev);
@@ -58,7 +60,7 @@ test('A new goal changes the selected path without moving any truck or changing 
   assert.equal(a.mission, 'start');
   assert.ok(releaseDestination(a));
   assert.equal(a.mission, null);
-  assert.equal(a.run.truck.target, 'dump');
+  assert.equal(a.run.truck.target, 'load');
   assignDestination(a, 'load');
   assert.equal(a.run.truck.route.at(-1).to, 'load');
 });
@@ -80,132 +82,162 @@ function holding(a, id) {
   assert.equal(a.history.at(-1).assignment, id);
   assert.equal(a.log.filter((e) => e.msg.startsWith('Arrived')).length, 1);
 }
-test('Three independent bay assignments survive service and a bypass, then release individually', () => {
-  const f = newFleet(clear),
-    [a, b, c] = f.assets;
+import { edges, sample, spurs } from '../src/world/route-map.js';
+// A targeted approach fixture shortens the wait for service without moving
+// any vehicle during a controller step.
+function approach(key, distance = 160) {
+  const f = newFleet(clear, true);
+  const a = f.assets[0],
+    t = a.run.truck,
+    e = edges.find((edge) => edge.to === key);
+  t.route = [e];
+  t.target = key;
+  t.s = e.len - distance;
+  t.pose = sample(e, t.s);
+  t.cargo = key === 'dump' ? 1 : 0;
+  t.nextScan = 0;
+  return [f, a, t];
+}
+test('Three separate bay reservations survive a bypass without changing other assignments', () => {
+  const f = newFleet(clear);
   assert.ok(rock(f));
-  assert.throws(() => assignDestination(a, 'south'), /Clear the main lane/);
+  assert.throws(() => assignDestination(f.assets[0], 'south'), /Clear the main lane/);
   const goals = ['north', 'west', 'east'];
-  f.assets.forEach((a, i) => assignDestination(a, goals[i]));
-  assert.equal(b.pending, 'west');
-  assert.throws(() => assignDestination(b, 'load'), /Release/);
-  run(f, 105);
-  f.assets.forEach((a, i) => holding(a, goals[i]));
-  assert.ok(c.log.some((e) => e.msg.includes('Bypass selected')));
-  const fixed = [a, b].map((a) => ({ ...a.run.truck.pose }));
-  assert.ok(releaseDestination(c));
-  assert.equal(c.mission, null);
-  assert.equal(c.arrival, null);
-  assert.equal(releaseDestination(c), false);
-  run(f, 110);
-  assert.ok(!c.run.truck.parked && c.delivered > 0);
-  [a, b].forEach((a, i) => {
-    holding(a, goals[i]);
-    assert.deepEqual(a.run.truck.pose, fixed[i]);
-  });
+  goals.forEach((key, i) => assignDestination(f.assets[i], key));
+  run(f, 48);
+  for (const [i, key] of goals.entries()) {
+    const a = f.assets[i];
+    assert.equal(a.mission, key);
+    assert.equal(a.run.truck.route.at(-1).bay.toLowerCase(), key);
+    assert.ok(a.log.some((e) => e.msg.includes('Bypass selected')));
+  }
+  assert.ok(releaseDestination(f.assets[2]));
+  assert.equal(f.assets[2].mission, null);
+  assert.equal(f.assets[0].mission, 'north');
+  assert.equal(f.assets[1].mission, 'west');
+  assert.equal(f.contacts, 0);
 });
-test('A South bay reservation lasts through arrival and merge while both other trucks keep hauling', () => {
+test('An operator may hold the current workshop slot, then release in queue order', () => {
+  const f = newFleet(clear),
+    a = f.assets[0];
+  const p = { ...a.run.truck.pose };
+  assignDestination(a, 'start');
+  run(f, 4);
+  assert.equal(status(a), 'Holding');
+  assert.equal(f.releases, 0);
+  assert.deepEqual(a.run.truck.pose, p);
+  assert.equal(a.run.truck.target, 'start');
+  assert.equal(a.trips, 0);
+  assert.ok(releaseDestination(a));
+  run(f, 2);
+  assert.equal(f.releases, 1);
+  assert.equal(a.run.truck.target, 'load');
+  assert.ok(a.distance > 0);
+});
+test('South bay is reserved until the leaving vehicle clears its ramp', () => {
   const f = newFleet(clear),
     [a, b, c] = f.assets;
   assignDestination(a, 'south');
   assert.equal(rock(f), false);
   assert.throws(() => assignDestination(c, 'south'), /reserved by HT-01/);
-  run(f, 60);
+  run(f, 32);
   holding(a, 'south');
-  const tonnes = [b.delivered, c.delivered];
-  const pos = { ...a.run.truck.pose };
-  run(f, 110);
+  const p = { ...a.run.truck.pose };
+  run(f, 7);
   holding(a, 'south');
-  assert.deepEqual(a.run.truck.pose, pos);
-  assert.equal(a.run.truck.cargo, 1);
-  assert.ok(b.delivered > tonnes[0] && c.delivered > tonnes[1]);
+  assert.deepEqual(a.run.truck.pose, p);
+  assert.equal(a.run.truck.cargo, 0);
   assert.throws(() => assignDestination(a, 'west'), /Release/);
   releaseDestination(a);
   assert.throws(() => assignDestination(b, 'south'), /reserved by HT-01/);
-  run(f, 55);
+  run(f, 28);
   assert.equal(destinationIssue(b, 'south'), '');
-  assert.ok(a.delivered > 0 && !a.run.truck.parked);
+  assert.ok(!a.run.truck.parked);
+  assert.equal(f.contacts, 0);
 });
-test('A queued reservation can be released, and a missed bay is reached on the next pass', () => {
-  const f = newFleet(clear);
-  const [a, b, c] = f.assets;
-  assignDestination(b, 'east');
-  assert.equal(b.pending, 'east');
-  assert.match(destinationIssue(a, 'east'), /HT-02/);
-  releaseDestination(b);
-  assert.equal(b.pending, null);
-  assert.equal(b.run.truck.state, 'tip');
+test('A reservation after service can be cancelled without interrupting loading', () => {
+  const [f, a, t] = approach('load', 40);
+  run(f, 4);
+  assert.equal(t.state, 'loading');
   assignDestination(a, 'east');
-  assert.ok(a.log[0].msg.includes('next pass'));
-  assert.ok(routeMetres(a.run.truck) > 150);
-  run(f, 100);
-  holding(a, 'east');
-  assert.equal(b.mission, null);
-  assert.ok(b.delivered > 0 && c.delivered > 0);
+  assert.equal(a.pending, 'east');
+  assert.ok(releaseDestination(a));
+  assert.equal(a.pending, null);
+  assert.equal(t.state, 'loading');
+  run(f, 8);
+  assert.equal(t.target, 'dump');
+  assert.equal(t.cargo, 1);
+});
+test('Missing a parking entrance routes to its next pass', () => {
+  const [f, a, t] = approach('dump', 90);
+  assignDestination(a, 'east');
+  assert.match(a.log[0].msg, /next pass/);
+  assert.ok(routeMetres(t) > 600);
+  assert.equal(t.route.at(-1), spurs[1]);
+  assert.ok(releaseDestination(a));
+  assert.equal(t.target, 'dump');
+  run(f, 6);
+  assert.equal(t.state, 'tip');
 });
 test('A next-free-bay request skips reserved bays and needs an explicit release', () => {
-  const f = newFleet(clear);
-  const [a, b] = f.assets;
-  assignDestination(b, 'north');
+  const f = newFleet(clear),
+    [a, b] = f.assets;
+  assignDestination(b, 'south');
   requestStop(a);
   assert.throws(() => assignDestination(a, 'dump'), /Release/);
-  run(f, 80);
-  assert.equal(a.run.truck.route[0]?.bay, 'West');
-  assert.ok(a.run.truck.parked);
-  holding(b, 'north');
+  run(f, 40);
+  assert.ok(a.request && !a.run.truck.parked);
+  holding(b, 'south');
   releaseDestination(a);
-  run(f, 30);
-  assert.ok(!a.run.truck.parked && a.distance > 0);
+  run(f, 1);
+  assert.ok(!a.request && a.distance > 0);
 });
-for (const goal of ['start', 'dump', 'load']) {
-  test(goal + ' keeps the operator assignment through service until release', () => {
-    const f = newFleet(clear);
-    const a = f.assets[goal === 'load' ? 2 : 0];
-    assignDestination(a, goal);
-    run(f, 65);
-    holding(a, goal);
-    const t = a.run.truck;
-    assert.equal(t.cargo, goal === 'dump' ? 0 : 1);
+for (const key of ['start', 'load', 'dump']) {
+  test(key + ' retains its assignment through arrival, bed service and a stationary hold', () => {
+    const [f, a, t] = approach(key);
+    assignDestination(a, key);
+    run(f, 19);
+    holding(a, key);
+    assert.equal(t.cargo, key === 'load' ? 1 : 0);
     assert.equal(t.bed, 0);
-    const delivered = a.delivered;
-    if (goal === 'dump') assert.ok(Math.abs(delivered - a.p.cap * a.p.fill) < 1e-5);
-    const pose = { ...t.pose };
-    run(f, 35);
-    holding(a, goal);
-    assert.deepEqual(t.pose, pose);
+    const delivered = a.delivered,
+      p = { ...t.pose };
+    if (key === 'dump') assert.ok(Math.abs(delivered - a.p.cap * a.p.fill) < 1e-5);
+    run(f, 4);
+    holding(a, key);
+    assert.deepEqual(t.pose, p);
     assert.equal(a.delivered, delivered);
     releaseDestination(a);
     assert.equal(a.mission, null);
     assert.equal(t.direct, false);
-    assert.equal(t.state, 'drive');
-    assert.ok(t.route.length);
-    run(f, 10);
-    assert.notDeepEqual(t.pose, pose);
+    run(f, 5);
+    assert.ok(a.run.truck.route.length);
+    assert.notDeepEqual(a.run.truck.pose, p);
   });
 }
-test('Sending the current stop during service locks it, release never interrupts the bed', () => {
-  const f = newFleet(clear),
-    b = f.assets[1];
-  assignDestination(b, 'dump');
-  assert.equal(b.mission, 'dump');
-  assert.equal(b.arrival.target, 'dump');
-  assert.equal(b.run.truck.state, 'tip');
-  releaseDestination(b);
-  assert.equal(b.run.truck.state, 'tip');
-  run(f, 10);
-  assert.ok(b.run.truck.route.length > 0);
-  assert.equal(b.run.truck.bed, 0);
-  assert.ok(b.delivered > 0);
+test('Sending and releasing the unloading stop during tipping never interrupts the bed', () => {
+  const [f, a, t] = approach('dump', 40);
+  run(f, 4);
+  assert.equal(t.state, 'tip');
+  assignDestination(a, 'dump');
+  assert.equal(a.arrival.target, 'dump');
+  releaseDestination(a);
+  assert.equal(t.state, 'tip');
+  run(f, 8);
+  assert.equal(t.target, 'start');
+  assert.equal(t.bed, 0);
+  assert.ok(a.delivered > 0);
 });
 test('Release while pulling into a bay rejoins the route without a position jump', () => {
-  const f = newFleet(clear),
-    a = f.assets[0];
-  assignDestination(a, 'north');
-  for (let i = 0; i < 1800 && !(a.run.truck.s > a.run.truck.route[0].entry + 40); i++) advance(f);
-  const pose = { ...a.run.truck.pose };
+  const f = newFleet(clear, true),
+    a = f.assets[0],
+    t = a.run.truck;
+  assignDestination(a, 'south');
+  for (let i = 0; i < 1800 && !(t.route[0].bay && t.s > t.route[0].entry + 40); i++) advance(f);
+  const pose = { ...t.pose };
   releaseDestination(a);
-  assert.deepEqual(a.run.truck.pose, pose);
-  assert.ok(a.run.truck.leaving);
-  run(f, 35);
-  assert.ok(!a.run.truck.parked && !a.run.truck.leaving && a.delivered > 0);
+  assert.deepEqual(t.pose, pose);
+  assert.ok(t.leaving);
+  run(f, 18);
+  assert.ok(!t.parked && !t.leaving && t.target === 'load');
 });

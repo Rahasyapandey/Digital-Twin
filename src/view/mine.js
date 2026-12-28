@@ -4,49 +4,32 @@ import { buildMine } from '../scene3d/models/mine.js';
 import { excavator } from '../scene3d/models/excavator.js';
 import { meshData, resetMesh } from '../scene3d/geometry.js';
 import { edges, spurs } from '../world/route-map.js';
-const point = (x, y, h = 0) => new T.Vector3((x - 600) / 10, h, (y - 380) / 10);
+import { width, height, stops, sample } from '../world/route-map.js';
 function convert(data) {
   const pos = [],
     col = [];
   for (let i = 0; i < data.length; i += 21) {
-    const kind = data[i + 6];
-    if (kind === 3) continue;
+    if (data[i + 6] === 3) continue;
     for (let j = i; j < i + 21; j += 7) {
-      const x = data[j],
-        z = data[j + 1],
-        h = data[j + 2];
-      pos.push((x - 600) / 10, h / 10, (z - 380) / 10);
-      if (kind === 2) {
-        const k =
-          0.38 + data[j + 3] + 0.14 * Math.sin(h * 0.45 + x * 0.03) + 0.04 * Math.sin(0.9 * z);
-        const a = h >= 65 ? 0.11 : 0.3;
-        col.push(k * a, k * a * 1.31, k * a * 1.53);
-      } else if (kind === 1) {
-        const k = 0.29 + 0.035 * Math.sin(x * 411 + z * 118);
-        col.push(k, k * 1.08, k * 1.12);
-      } else col.push(data[j + 3], data[j + 4], data[j + 5]);
+      pos.push(
+        (stops.load.x + 962 - data[j] - width / 2) / 10,
+        data[j + 2] / 10 - 24,
+        (stops.load.y + data[j + 1] - 574 - height / 2) / 10,
+      );
+      col.push(data[j + 3] ** 2.2, data[j + 4] ** 2.2, data[j + 5] ** 2.2);
     }
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-  geo.setAttribute(
-    'color',
-    new T.Float32BufferAttribute(
-      col.map((v) => v ** 2.2),
-      3,
-    ),
-  );
+  geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   return geo;
 }
-export function mineWorld(roadAt) {
-  const group = new T.Group(),
+export function mineWorld() {
+  const { group, point } = buildMine(),
     mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
-  const { landscape } = buildMine(roadAt);
-  const ground = new T.Mesh(convert(landscape), mat);
-  group.add(ground);
   const loader = new T.Mesh(new T.BufferGeometry(), mat);
   group.add(loader);
-  const stone = new T.DodecahedronGeometry(1.45);
+  const stone = new T.DodecahedronGeometry(1.55);
   const material = new T.MeshStandardMaterial({ color: 0xee5436 });
   const rocks = Object.values(sites).map((site) => {
     const rock = new T.Mesh(stone, material);
@@ -55,13 +38,19 @@ export function mineWorld(roadAt) {
     return { id: site.id, rock };
   });
   const routes = [...edges, ...spurs].map((e) => {
-    const path = new T.CatmullRomCurve3(e.pts.map((p) => point(p.x, p.y, 0.116)));
+    const segments = Math.max(20, Math.ceil(e.len / 12));
+    const path = new T.CatmullRomCurve3(
+      Array.from({ length: segments + 1 }, (_, i) => {
+        const p = sample(e, (e.len * i) / segments);
+        return point(p.x, p.y, 0.245);
+      }),
+    );
     const mesh = new T.Mesh(
-      new T.TubeGeometry(path, 100, 0.095, 4, false),
+      new T.TubeGeometry(path, segments, 0.27, 4, false),
       new T.MeshBasicMaterial({ color: 0x3ef9e4 }),
     );
     group.add(mesh);
-    const stopCount = e.bay ? Math.round((100 * e.stop) / e.len) * 4 * 6 : Infinity;
+    const stopCount = e.bay ? Math.round((segments * e.stop) / e.len) * 4 * 6 : Infinity;
     return { e, mesh, stopCount };
   });
   const rays = new T.LineSegments(

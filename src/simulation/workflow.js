@@ -57,7 +57,7 @@ export function createSimulation(mode, roadAt, autoRoute = true) {
       scene.rock = null;
       note('Main lane cleared');
     } else {
-      scene.rock = [531, 574];
+      scene.rock = [1442, 1580];
       note('Rock added to main lane');
     }
     scan();

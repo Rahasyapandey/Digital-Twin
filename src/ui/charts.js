@@ -118,9 +118,9 @@ export function chart(canvas, a, id, small = false, tint = cyan) {
 export function map(canvas, fleet, index) {
   const [g, w, h] = prepare(canvas);
   if (!g) return;
-  const z = Math.min((w - 15) / 1100, (h - 19) / 540),
-    X = (x) => w / 2 + (x - 608) * z,
-    Y = (y) => h / 2 + (y - 362) * z;
+  const z = Math.min((w - 15) / 2600, (h - 19) / 2020),
+    X = (x) => w / 2 + (x - 1300) * z,
+    Y = (y) => h / 2 + (y - 1010) * z;
   g.font = '600 9px Inter,sans-serif';
   for (const [thick, c] of [
     [11, '#394c5d'],
@@ -137,11 +137,11 @@ export function map(canvas, fleet, index) {
   }
   g.fillStyle = '#afbfcd';
   g.textAlign = 'center';
-  g.fillText('Crusher', X(340), Y(174) - 11);
-  g.fillText('Load', X(962), Y(574) + 17);
+  g.fillText('Tip', X(2370), Y(1190) - 11);
+  g.fillText('Dig', X(1130), Y(800) + 17);
   for (const [x, y] of [
-    [338, 174],
-    [962, 574],
+    [2370, 1190],
+    [1130, 800],
   ])
     g.fillRect(X(x) - 3, Y(y) - 3, 6, 6);
   for (const [x, y] of fleet.points) dot(g, X(x), Y(y), 4, red);

@@ -8,6 +8,10 @@ command,Context,Longitudinal or steering action,,All
 turn,Context,Steering direction,,All
 reason,Context,Decision explanation,,All
 leader,Context,Lead vehicle on the route when present,,All
+completed_cycles,Context,Completed unloads followed by workshop returns,,All
+workshop_queue,Context,Truck staged for dispatch,,All
+service_zone,Context,Reserved area approached by this truck,,All
+yielding_to,Context,Service area owner with priority,,All
 delivered_t,Context,Cumulative delivered mass after tipping,t,All
 gpsLat,GPS,GPS latitude,° N,All
 gpsLon,GPS,GPS longitude,° E,All
@@ -68,7 +72,7 @@ rl,Tyres,Rear left tyre pressure,psi,All
 rlT,Tyres,Rear left tyre temperature,°C,All
 rr,Tyres,Rear right tyre pressure,psi,All
 rrT,Tyres,Rear right tyre temperature,°C,All
-ml,Tyres,Middle left tyre pressure,psi,HT-02
-mlT,Tyres,Middle left tyre temperature,°C,HT-02
-mr,Tyres,Middle right tyre pressure,psi,HT-02
-mrT,Tyres,Middle right tyre temperature,°C,HT-02
+ml,Tyres,Middle left tyre pressure,psi,HT-02 / HT-05
+mlT,Tyres,Middle left tyre temperature,°C,HT-02 / HT-05
+mr,Tyres,Middle right tyre pressure,psi,HT-02 / HT-05
+mrT,Tyres,Middle right tyre temperature,°C,HT-02 / HT-05

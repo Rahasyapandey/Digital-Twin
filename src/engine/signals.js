@@ -39,7 +39,7 @@ export function measure(a, time) {
     imu: c.obs.heading,
     encoder: c.obs.speed * 0.36,
     speed: v * 3.6,
-    wheel: (v * 60) / (2 * Math.PI * [0.95, 0.81, 0.76][a.index]),
+    wheel: (v * 60) / (2 * Math.PI * [0.95, 0.81, 0.76][a.p.kind]),
     accel: t.acc / 10,
     yaw: (t.yawRate * 180) / Math.PI,
     heading: (450 + (t.pose.a * 180) / Math.PI) % 360,

@@ -62,7 +62,7 @@ export function vehicle(profile) {
     spots = [],
     rand = randGen(37);
   const art = profile.axles === 3,
-    low = profile.id === 'HT-03',
+    low = profile.kind === 2,
     rigid = !art && !low;
   const paint = profile.color,
     black = 0x161b20,

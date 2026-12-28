@@ -121,6 +121,14 @@ export function capture(a, fleet) {
     closed: !!t.bypassClosed,
     assignment: a.mission || a.pending || (a.request ? 'next free bay' : ''),
     leader: t.leader,
+    staged: !!t.staged,
+    depotHold: !!t.depotHold,
+    dispatchHeld: fleet.dispatchHeld,
+    headway: fleet.headway,
+    zone: t.zone,
+    yieldTo: t.yieldTo,
+    slot: t.staged ? a.slot : null,
+    trips: a.trips,
 
     speedCap: a.speedCap,
     truckMax: a.p.max,
@@ -162,6 +170,13 @@ export function frameCsv(frames) {
       truck: f.truck,
       assignment: f.assignment,
       target: f.target,
+      workshop_queue: f.staged,
+      dispatch_held: f.dispatchHeld,
+      earliest_release_s: f.slot ?? '',
+      headway_s: f.headway,
+      service_zone: f.zone,
+      yielding_to: f.yieldTo,
+      completed_cycles: f.trips,
 
       speed_cap_kmh: f.speedCap ?? '',
       path: f.path

@@ -2,7 +2,7 @@ import { sites } from '../world/obstacles.js';
 import { sourceFor, signalsFor } from './frame-source.js';
 import { icon } from './icons.js';
 import { branches } from '../planning/junction.js';
-import { locations } from '../engine/catalog.js';
+import { profiles, locations } from '../engine/catalog.js';
 import { drawRoute } from './route-view.js';
 import { frameCsv } from '../engine/frames.js';
 
@@ -32,7 +32,7 @@ export function installPage() {
   $('control').innerHTML = `
   <div class="csTop">
     <h1>Control system</h1>
-    <select id="csTruck" aria-label="Truck to inspect"><option value="0">HT-01</option><option value="1">HT-02</option><option value="2">HT-03</option></select>
+    <select id="csTruck" aria-label="Truck to inspect">${profiles.map((p, i) => '<option value="' + i + '">' + p.id + '</option>').join('')}</select>
     <span id="labBadge" hidden>Test truck · fleet paused</span>
     <div id="csSlot"></div>
     <div class="csEnd">
@@ -53,14 +53,14 @@ export function installPage() {
     <input type="range" id="csSeek" min="0" max="599" value="599" aria-label="Review captured frames">
     <button class="csBtn" id="csNow" title="Return to the latest controller frame">Latest</button>
     <select id="csCatch" aria-label="Run until a decision">
-      <option value="">Run until…</option>${['Left', 'Right', 'Straight', 'Brake', 'Stop', 'Slow', 'Reroute', 'Bay entry', 'No route', 'Arrival', 'Check failed'].map((x) => '<option>' + x + '</option>').join('')}
+      <option value="">Run until…</option>${['Left', 'Right', 'Straight', 'Brake', 'Stop', 'Slow', 'Reroute', 'Bay entry', 'Loading', 'Unloading', 'Workshop return', 'No route', 'Arrival', 'Check failed'].map((x) => '<option>' + x + '</option>').join('')}
     </select>
   </section>
   <div class="csHistory" id="csNote" hidden></div>
   <div class="csGrid">
     <section class="panel csMap">
       <div class="csHead"><h2>${icon('map')}Planned path</h2><span id="csGoal"></span></div>
-      <canvas id="csMap" aria-label="Mapped tunnel graph, truck, selected road, direction and lookahead point"></canvas>
+      <canvas id="csMap" aria-label="Mapped spiral ramps, truck, selected road, direction and lookahead point"></canvas>
       <div id="csPath"></div>
     </section>
 
@@ -143,7 +143,7 @@ export function installPage() {
       <div class="csSourceGrid"><div><h3>Controller source</h3><pre id="csCode"></pre></div><div><h3>Captured signals</h3><pre id="csPacket"></pre></div></div>
     </details>
   </section>
-  <div class="csBottom">Pre-mapped tunnels · offline simulation · 20 Hz range scans · 60 Hz control · up to 10 s of frame history per truck</div>`;
+  <div class="csBottom">Mapped pit ramps · offline simulation · 20 Hz range scans · 60 Hz control · up to 10 s of frame history per truck</div>`;
 }
 
 function proofText(key, f, prev) {
@@ -165,7 +165,7 @@ function proofText(key, f, prev) {
     ],
     route: [
       `The mine map is loaded before the run. Dijkstra compares the lengths of available roads. The controller checks the South road with live scans. Reported closures on the outer loop can divert a truck through a free bay before the turn. A reserved or obstructed bay cannot be used. Each pass follows the mapped exit.`,
-      `Start to loader · direct ${num(13.4 + branches[0].len / 10 + 19.4)} m · inner tunnel ${num(13.4 + branches[1].len / 10 + 19.4)} m · ${f.pass ? f.pass + ' bay detour' : f.unavailable ? 'Waiting for clearance' : f.path.length + ' current segments'}`,
+      `Rim junction · direct ${num(branches[0].len / 10)} m · rim bypass ${num(branches[1].len / 10)} m · ${f.pass ? f.pass + ' bay detour' : f.unavailable ? 'Waiting for clearance' : f.path.length + ' current segments'}`,
     ],
     control: [
       c.holding
@@ -203,6 +203,9 @@ function proofText(key, f, prev) {
 export function reachedTrigger(f, trigger) {
   if (!trigger) return false;
   if (trigger === 'Bay entry') return f.path[0]?.pass && f.progress >= f.path[0].entry;
+  if (trigger === 'Loading') return f.state === 'loading';
+  if (trigger === 'Unloading') return f.state === 'tip';
+  if (trigger === 'Workshop return') return f.state === 'complete';
   if (trigger === 'Reroute') return f.rerouted;
   if (trigger === 'No route') return f.control.obs.noRoute;
   if (trigger === 'Arrival')
@@ -217,47 +220,63 @@ function routePanel(f) {
   const blocked = f.unavailable || c.obs.noRoute;
   const bay = edge?.bay && !f.leaving;
   const goal = bay ? edge.bay + ' bay' : locations[f.target];
-  const tunnel =
+  const rimBypass =
     (f.rerouted && !f.pass) ||
     edge?.name === 'bypass' ||
     (edge?.to === 'A' && f.path[1]?.name === 'bypass');
-  const road = f.pass
-    ? f.pass + ' bay detour'
-    : bay
-      ? goal
-      : !edge
-        ? goal
-        : tunnel
-          ? 'Inner tunnel'
-          : edge.from === 'load'
-            ? 'East & north roads'
-            : edge.from === 'dump'
-              ? 'West return'
-              : edge.to === 'load'
-                ? 'Loader approach'
-                : 'South haul road';
-  const info = blocked
-    ? (f.hold || 'All forward routes are unavailable') + '. Brake and wait for clearance.'
+  const road = f.staged
+    ? 'Workshop queue'
     : f.pass
-      ? 'The truck takes the bay road around the obstruction, then rejoins the haul road without parking or changing its destination.'
-      : c.holding
-        ? 'The wheels are stationary. ' +
-          (f.assignment
-            ? 'Release the assignment to resume hauling.'
-            : 'Automatic hauling resumes after service.')
-        : f.rerouted
-          ? 'The truck stopped for 1.8 s. The next frame follows the open tunnel.'
-          : c.obs.obstacle
-            ? 'A sensor return overlaps the planned path. The truck brakes and checks for an open route.'
-            : bay
-              ? 'This bay is reserved for parking. The truck stops at the stand and waits for Release.'
-              : tunnel
-                ? 'The direct road is unavailable. Follow the inner tunnel and merge before the loader.'
-                : edge?.to === 'A'
-                  ? 'The shorter road is selected while the front sensors check the path ahead.'
-                  : f.leaving
-                    ? 'The exit is clear. The truck follows the ramp back to the road.'
-                    : 'Follow the mapped road. Steering and speed update from the latest sensor readings.';
+      ? f.pass + ' bay detour'
+      : bay
+        ? goal
+        : !edge
+          ? goal
+          : rimBypass
+            ? 'Rim bypass'
+            : edge.from === 'load'
+              ? 'Loaded climb'
+              : edge.from === 'dump'
+                ? 'Return to workshop'
+                : edge.to === 'load'
+                  ? 'Spiral descent'
+                  : 'South haul road';
+  const info = f.depotHold
+    ? 'The operator has held this truck in its workshop slot. Release it to resume dispatch.'
+    : f.staged && f.dispatchHeld
+      ? 'The workshop gate is held. Trucks already on the road continue their trips.'
+      : f.staged
+        ? 'Waiting for a dispatch slot and clear road ahead. Earliest release at ' +
+          num(f.slot, 1) +
+          ' s. Departures are at least ' +
+          f.headway +
+          ' s apart.'
+        : f.yieldTo
+          ? 'Station access is reserved by ' +
+            f.yieldTo +
+            '. Hold the approach until the previous truck clears the exit.'
+          : blocked
+            ? (f.hold || 'All forward routes are unavailable') + '. Brake and wait for clearance.'
+            : f.pass
+              ? 'The truck takes the bay road around the obstruction, then rejoins the haul road without parking or changing its destination.'
+              : c.holding
+                ? 'The wheels are stationary. ' +
+                  (f.assignment
+                    ? 'Release the assignment to resume hauling.'
+                    : 'Automatic hauling resumes after service.')
+                : f.rerouted
+                  ? 'The truck stopped for 1.8 s. The next frame follows the open bypass.'
+                  : c.obs.obstacle
+                    ? 'A sensor return overlaps the planned path. The truck brakes and checks for an open route.'
+                    : bay
+                      ? 'This bay is reserved for parking. The truck stops at the stand and waits for Release.'
+                      : rimBypass
+                        ? 'The direct road is unavailable. Follow the rim bypass and merge before the loader.'
+                        : edge?.to === 'A'
+                          ? 'The shorter road is selected while the front sensors check the path ahead.'
+                          : f.leaving
+                            ? 'The exit is clear. The truck follows the ramp back to the road.'
+                            : 'Follow the mapped road. Steering and speed update from the latest sensor readings.';
   put('csRoad', blocked ? 'No open route' : road);
   put('csSituation', c.action + ' · ' + c.reason);
   put('csChoice', info);

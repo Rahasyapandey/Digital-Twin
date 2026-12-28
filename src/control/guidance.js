@@ -41,7 +41,7 @@ export function ahead(t, distance) {
 }
 export function command(t, obs, dt, remaining, atStation = false) {
   const parking = t.route[0]?.bay && !t.leaving;
-  const holding = !!(atStation || t.parked);
+  const holding = !!(atStation || t.parked || t.staged);
   const goal = holding ? obs : ahead(t, 32 + obs.speed * 0.14);
   const dx = goal.x - obs.x,
     dy = goal.y - obs.y;
@@ -64,22 +64,29 @@ export function command(t, obs, dt, remaining, atStation = false) {
   const turn = Math.abs(steer) < 0.035 ? 'Straight' : steer < 0 ? 'Left' : 'Right';
   let reason,
     action = turn;
-  if (t.state === 'held' || (t.parked && t.direct)) reason = 'Holding until release';
+  if (t.depotHold) reason = 'Holding until release';
+  else if (t.staged) reason = 'Waiting for workshop dispatch';
+  else if (t.state === 'held' || (t.parked && t.direct)) reason = 'Holding until release';
   else if (t.parked) reason = t.mergeWait ? 'Waiting for a merge gap' : 'Parked off the haul road';
   else if (atStation)
-    reason = {
-      load: 'Loading bay service',
-      dump: 'Unloading at crusher',
-      start: 'Haul cycle complete',
-    }[t.target];
+    reason = t.route.length
+      ? t.cargo
+        ? 'Loading finished'
+        : 'Bed down · returning to workshop'
+      : {
+          load: 'Excavation service',
+          dump: 'Unloading at crusher',
+          start: 'Haul cycle complete',
+        }[t.target];
   else if (obs.noRoute) reason = t.roadHold || 'No open road ahead';
   else if (obs.obstacle) reason = 'Obstacle on planned path';
-  else if (target === trafficLimit) reason = 'Spacing behind ' + t.leader;
+  else if (target === trafficLimit)
+    reason = t.yieldTo ? 'Station reserved by ' + t.yieldTo : 'Spacing behind ' + t.leader;
   else if (target === arrival)
     reason = parking
       ? 'Stopping in ' + t.route[0].bay + ' bay'
       : 'Approaching ' +
-        ({ load: 'loader', dump: 'crusher', start: 'start bay' }[t.target] ||
+        ({ load: 'loader', dump: 'crusher', start: 'workshop' }[t.target] ||
           t.route.at(-1)?.bay + ' bay');
   else if (parking && t.s >= t.route[0].entry) reason = 'Pulling into ' + t.route[0].bay + ' bay';
   else if (t.leaving) reason = 'Rejoining haul road';

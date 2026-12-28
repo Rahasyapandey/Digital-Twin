@@ -1,38 +1,43 @@
-# Digital Twin • Autonomous haulage
+# Digital Twin · Autonomous open-pit haulage
 
-Open **index.html** in a desktop browser. All assets are bundled for offline use. The root page and **dist/index.html** are identical. The controller runs locally using three simulated trucks and a shared underground road network.
+Open **index.html** in a desktop browser. The 3D simulator, fonts, controls and vehicle models run offline. The root page and **dist/index.html** are identical.
 
-## Inspect the control system
+The default renderer uses WebGL 2 when available. If the 3D view stalls on a presentation computer, add `?render=software` after the page address and press Enter to open the software renderer. Reloading starts a fresh shift. This mode uses the same 3D models and control logic with simpler lighting. It omits the 3D scan lines. The sensor readings and the Control system view are still available.
 
-Open **Control system** to inspect any of the three trucks one 60 Hz step at a time. For a repeatable experiment, select **Test drive → Rock ahead**, then **Run until → Brake**. Choose Perception or Actuators under **Frame checks**. Expand **View source code and frame data** for the program and signals. Use **Next frame** to verify that measured speed becomes the next encoder input. **Frame CSV** exports the most recent ten simulated seconds for the selected truck.
+## Run the seven-truck shift
 
-Read the [control walkthrough](docs/CONTROL-SYSTEM.md) for automatic routing, bay detours, the 20 Hz scan cycle and the seven model checks. The isolated test drive pauses the original fleet and preserves its assignments. Normal Control system and Dashboard views share the same running trucks.
+HT-01 through HT-07 start empty on seven marked workshop pads. Automatic dispatch is on at startup. Leave **Destination** unassigned for a normal shift.
 
-## Choose a destination
+1. **Workshop.** HT-01 is due at two seconds. Trucks leave in queue order once the minimum departure gap and traffic checks are satisfied.
+2. **Excavation.** Follow the irregular spiral down to the excavator. The truck stops and checks alignment. Two bucket cycles fill its bed.
+3. **Unloading.** The truck takes the separate uphill road to the crusher. Delivered tonnes increase after tipping. The bed lowers before departure.
+4. **Return.** The empty truck takes the return road to the workshop. Only a return after unloading earns a completed trip. After a six-second workshop check the truck can be dispatched again.
 
-1. Select **HT-01**, **HT-02** or **HT-03**. Choose **North bay**, **East bay**, **South bay** or **West bay** under **Destination**, or click its name on the mine map.
-2. Press **Send**. The selected truck keeps the assignment until you release it. Control system shows the goal and route distance on the map, with simulated GPS under **Sensor inputs**. You can switch trucks without losing any commands.
-3. Watch for **Holding**. The truck stays at zero speed with the brake applied. **Release** returns only that truck to automatic hauling. Release also works while the request is queued or the truck is travelling. The truck waits for a gap before rejoining the road.
+Select **Shift schedule** to see departure times, phases, speeds, payloads, cycle counts and the smallest observed centre spacing. Set the departure gap to **9**, **15** or **25** simulated seconds. **Hold dispatch** closes the workshop gate. Trucks already travelling keep going. **Resume dispatch** reopens the gate. The top pause button freezes the whole simulation.
 
-Use the four parking bays to keep the haul road clear. Each bay is reserved from the moment you send the truck until it clears the exit. A busy bay shows the assigned truck’s ID. South bay needs an open main lane.
+Click the speed button to cycle through 1×, 2×, 4×, 8× and 16×. Rendering speed depends on the computer. The controller always integrates 1/60 second per step. On **Control system** use **Run until → Loading**, **Unloading** or **Workshop return**. Switch back to **Dashboard → Follow** to see the same truck at that moment.
 
-**Loading bay**, **Crusher** and **Start bay** are shared stops on the route. A truck sent there finishes any applicable service once and holds for release. Other trucks may need to wait behind it. **Pause** freezes the entire simulation. Restarting or reloading the page resets all commands.
+## How traffic is coordinated
 
-GPS is derived from the simulated map using an illustrative geographic origin. The application never reads your personal location. See the presentation guide for the coordinate conversion, parking behavior and telemetry.
+- The dispatcher checks the queue, earliest departure and available distance before releasing a truck. Waiting times increase when a road or station is busy.
+- The controller uses shared route positions to slow approaching trucks. The excavator, crusher and workshop return have separate reservations. A vehicle keeps priority until it clears the platform. A truck parked off the road checks traffic before merging.
+- **Closest pair** is the current centre-to-centre distance. **Overlaps** counts transitions into overlapping planar vehicle envelopes, checked across all 21 pairs at each step. The schedule also shows the minimum separation seen so far.
+- Use **Place rocks** to edit 14 road sites and four side bays. A clear bypass or free bay can carry through traffic. With no permitted way around a blockage, trucks wait until a route reopens.
 
-## Change the mine
+## Operator commands
 
-1. Select **Place rocks** on Dashboard or Control system. Use the numbered map or list to select any combination of eight haul-road sites and four bay sites. Select an active site again to remove it. **Clear all** removes every rock. Click **Done** to resume the previous clock state. A paused controller applies edits on the next frame.
-2. Try **Control system → Test drive → Bay detour → Run until → Bay entry**. The direct road and inner tunnel are blocked. Watch the truck pass through South bay. Each detour reserves the bay through its exit. **Four bay detours** also blocks the East, North and West roads for a complete haul cycle.
-3. Choose **No open route** and run until **No route**. Clear the rock on South bay or the inner tunnel and step forward. A truck with a clear route can resume. A vehicle cannot jump between roads after passing the turn.
-4. Select any part under **Hardware signals**. The three columns show that component’s input, operation and output at the selected frame. Compare **Brake**, **Drive motor**, **Steering motor**, **Wheel encoder** and **Chassis**. Review earlier samples with the timeline.
-5. Dashboard shows the mine, fleet, dispatch, trends and events. **Inspect** lets you explore a truck. Select **Telemetry** to chart a channel. **Export CSV** saves up to five simulated minutes for all three trucks. Maintenance shows short trends.
+Select a truck and choose **North bay**, **South bay**, **East bay** or **West bay**. Press **Send**. That bay stays reserved for the selected truck through arrival and exit. **Release** restores automatic operation. The next-free-bay button is useful for taking a truck out of traffic while other trucks keep working.
 
-Rock positions are predefined. The simulator rejects placements too close to a truck or on an occupied or reserved bay. A rock on the Start approach, loader approach or upper bend can stop traffic until cleared. The truck never invents a tunnel through an unmapped area.
+A manual destination overrides the automatic mission. Sending a truck to **Excavation**, **Unloading** or **Workshop** can hold a shared platform and delay the queue. A truck ordered to stay at its current workshop slot holds that slot until **Release**. Choose a side bay for longer holds. Reloading clears assignments.
 
-See [the presentation guide](docs/DEMO.md) and [the CSV dictionary](docs/telemetry-dictionary.csv). The frame example uses a wall-free test with a rock on the South haul road.
+## Inspect a decision
+
+Open **Control system** to see the route, sensor inputs, steering, pedals, hardware signals and feedback. **Next frame** advances one controller step. The **Test drive** list pauses the fleet and opens one isolated truck. **Return to fleet** restores the original shift. **Frame CSV** saves up to 600 steps from one truck. **Export CSV** saves up to five minutes of fleet history at 5 Hz.
+
+See the [presentation guide](docs/DEMO.md), [control walkthrough](docs/CONTROL-SYSTEM.md) and [CSV dictionary](docs/telemetry-dictionary.csv). To refresh the example captures use `node tools/examples.mjs`.
 
 ## Development
+
 
 Use Node.js 22 or newer. Only source development needs npm.
 
@@ -56,4 +61,4 @@ Open http://127.0.0.1:4173/ after starting the local server. To update the CSV d
 | tests | Node regression suite |
 | licenses | Third-party notices |
 
-All inputs are simulated. The model uses ideal localization, a simplified steering actuator and a single-track vehicle model for each truck. It does not model tyre slip, fully articulated dynamics, full vehicle collision geometry, physical braking hardware, or field safety. The excavator is scripted. The maintenance estimate is a linear trend of synthetic readings. No real-machine interface or trained driving model is included.
+The pit is a schematic site. The rendered ramps descend 24 m. The speed and steering calculations use the horizontal map, so slope, grade forces and traction changes are outside the model. All inputs are simulated. The model uses ideal localization, a simplified steering actuator and a single-track vehicle model for each truck. It does not model tyre slip, fully articulated dynamics, full vehicle collision geometry, physical braking hardware, or field safety. The excavator is scripted. The maintenance estimate is a linear trend of synthetic readings. No real-machine interface or trained driving model is included.

@@ -11,6 +11,7 @@ const slices = {
     ['perception/perceive', 'export function perceive', '// Store the displayed'],
   ],
   route: [
+    ['engine/schedule', 'export function schedule', '// Separating-axis'],
     ['planning/junction', 'export function chooseBranch'],
     ['planning/detours', 'export function setDetour'],
     ['planning/shortest-path', 'function plan', 'export { plan'],
@@ -81,6 +82,16 @@ export function signalsFor(f, key, prev) {
     route: {
       target: f.target,
       assignment: f.assignment,
+      workshop: {
+        staged: f.staged,
+        held: f.depotHold,
+        gateClosed: f.dispatchHeld,
+        earliestDeparture_s: f.slot,
+        minimumGap_s: f.headway,
+      },
+      serviceZone: f.zone,
+      yieldTo: f.yieldTo,
+      completedCycles: f.trips,
       rockSites: f.rocks,
       throughBay: f.pass,
       roadHold: f.hold,

@@ -16,10 +16,11 @@ test('All original channels plus controller values are sampled at 5 Hz for each 
   const f = newFleet(clear);
   assert.deepEqual(
     f.assets.map((a) => a.channels.length),
-    [59, 63, 59],
+    [59, 63, 59, 59, 63, 59, 59],
   );
+  run(f, 2);
   for (const a of f.assets) {
-    assert.equal(a.history.length, 100);
+    assert.equal(a.history.length, 11);
     for (const h of a.history)
       for (const c of a.channels)
         if (c.id !== 'gap' || h.values.gap !== null)
@@ -43,7 +44,7 @@ test('An IMU heading perturbation reverses steering, then the actuator changes h
   assert.equal(stop.target, 0);
   assert.ok(stop.brake > 0 && stop.throttle === 0);
 });
-test('HT-01 stays parked while both following trucks unload, then resumes its trip', () => {
+test('HT-01 stays parked while six following trucks unload, then resumes its trip', () => {
   const f = newFleet(clear),
     [first, ...others] = f.assets;
   requestStop(first);
@@ -52,7 +53,7 @@ test('HT-01 stays parked while both following trucks unload, then resumes its tr
   assert.equal(first.run.truck.parked, true);
   const trips = others.map((a) => a.trips),
     tonnes = others.map((a) => a.delivered);
-  for (let i = 0; i < 6000; i++) {
+  for (let i = 0; i < 31000 && others.some((a) => !a.trips); i++) {
     advance(f);
     for (const a of others) {
       const p = a.run.truck.pose;
@@ -65,13 +66,13 @@ test('HT-01 stays parked while both following trucks unload, then resumes its tr
   assert.equal(first.run.truck.pose.y, y);
   others.forEach((a, i) => assert.ok(a.trips > trips[i] && a.delivered > tonnes[i]));
   requestStop(first);
-  run(f, 100);
+  for (let i = 0; i < 27500 && !first.trips; i++) advance(f);
   assert.ok(first.trips > 0 && first.delivered > 0 && !first.run.truck.parked);
 });
 test('Different branches do not count as a leader, with a gap check at the merge', () => {
   const car = (edge, s, index) => ({ index, run: { truck: { route: [edge], s } } });
   const a = car(edges[1], 200, 0),
-    b = car(edges[2], 335, 1);
+    b = car(edges[2], 235, 1);
   assert.equal(separation(a, b), Infinity);
   assert.equal(separation(b, a), Infinity);
   a.run.truck.s = edges[1].len - 110;
@@ -94,9 +95,9 @@ test('A parked truck yields when another truck is passing its bay', () => {
   assert.ok(t.leaving && !t.parked);
 });
 test('Obstacle stop, bypass, loading and return are driven by live scans', () => {
-  const f = newFleet(clear);
+  const f = newFleet(clear, true);
   assert.ok(rock(f));
-  run(f, 116);
+  run(f, 90);
   for (const a of f.assets) {
     const h = a.history;
     assert.ok(
@@ -105,6 +106,7 @@ test('Obstacle stop, bypass, loading and return are driven by live scans', () =>
     assert.ok(h.some((r) => r.values.blocked === 1 && r.action === 'Stop' && r.values.speed === 0));
     assert.ok(h.some((r) => r.state === 'Bypass'));
     assert.ok(h.some((r) => r.action === 'Left') && h.some((r) => r.action === 'Right'));
+    run(f, 275);
     assert.ok(a.delivered > 0 && a.trips > 0);
     assert.ok(h.every((r) => Math.abs(r.values.track) < 0.7));
   }
@@ -129,7 +131,7 @@ test('CSV matches the dictionary and contains controller decisions and feedback'
     .map((row) => row.split(',')[0]);
   assert.deepEqual(rows[0], fields);
   assert.ok(rows.every((r) => r.length === fields.length));
-  assert.equal(rows.length, 301);
+  assert.equal(rows.length, 8);
   for (const key of [
     'turn',
     'reason',
@@ -147,6 +149,7 @@ test('CSV matches the dictionary and contains controller decisions and feedback'
 test('The next control tick uses the previous measured response, even between CSV samples', () => {
   const f = newFleet(clear),
     a = f.assets[0];
+  run(f, 3);
   const previous = a.values;
   const rows = a.history.length;
   advance(f);
@@ -164,7 +167,7 @@ test('Brake input and speed override refer to the same scan and the log records 
   const f = newFleet(clear),
     a = f.assets[2];
   assert.ok(rock(f));
-  for (let i = 0; i < 20 * 60 && a.frame.action !== 'Brake'; i++) advance(f);
+  for (let i = 0; i < 40 * 60 && a.frame.action !== 'Brake'; i++) advance(f);
   const c = a.frame;
   assert.equal(c.action, 'Brake');
   assert.equal(c.limiting, 'Obstacle');

@@ -1,5 +1,5 @@
 import { sites } from '../world/obstacles.js';
-import { edges, spurs } from '../world/route-map.js';
+import { edges, spurs, width, height } from '../world/route-map.js';
 
 // A plan view uses the same directed edges and captured, integrated pose as the 3D view.
 export function drawRoute(canvas, f) {
@@ -12,11 +12,11 @@ export function drawRoute(canvas, f) {
     canvas.height = Math.round(h * ratio);
   }
   const g = canvas.getContext('2d'),
-    scale = Math.min((w - 20) / 1190, (h - 20) / 653);
+    scale = Math.min((w - 20) / width, (h - 12) / height);
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
   g.clearRect(0, 0, w, h);
-  const X = (x) => w / 2 + (x - 585) * scale,
-    Y = (y) => h / 2 + (y - 391) * scale;
+  const X = (x) => w / 2 + (x - width / 2) * scale,
+    Y = (y) => h / 2 + (y - height / 2) * scale;
   g.lineJoin = 'round';
   g.lineCap = 'round';
   const stroke = (pts, color, width, dash = []) => {
@@ -47,8 +47,8 @@ export function drawRoute(canvas, f) {
   };
   const roads = [...edges, ...spurs];
   for (const [size, col] of [
-    [14, '#314758'],
-    [11, '#1c2e40'],
+    [7, '#314758'],
+    [5, '#1c2e40'],
     [1, '#547087'],
   ]) {
     for (const e of roads) stroke(e.pts, col, size, size === 1 ? [3, 4] : []);
@@ -72,18 +72,18 @@ export function drawRoute(canvas, f) {
   }
   for (const e of spurs) dot(e.stand, 3, f.target === e.bay.toLowerCase() ? '#ffbf37' : '#86a2b9');
   for (const [idx, first, name, offset] of [
-    [0, true, 'Start', 17],
+    [0, true, 'Workshop', -12],
 
-    [3, false, 'Load', 17],
-    [4, false, 'Crusher', -16],
+    [3, false, 'Excavation', 14],
+    [4, false, 'Unloading', -13],
   ]) {
     const p = edges[idx].pts.at(first ? 0 : -1);
     dot(p, 4, '#0c151f');
     dot(p, 2.5, '#d7e6f1');
     label(X(p.x), Y(p.y) + offset, name);
   }
-  label(X(568), Y(367) - 17, 'Inner tunnel', f.closed ? '#ff776c' : '#9eafc1');
-  label(X(570), Y(574) - 17, 'South road', f.rock ? '#ff9387' : '#9eafc1');
+  label(X(1480), Y(1474) - 10, 'Bypass', f.closed ? '#ff776c' : '#9eafc1');
+  label(X(1480), Y(1660) + 12, 'South road', f.rock ? '#ff9387' : '#9eafc1');
   for (const id of f.rocks) {
     const r = sites[id];
     dot(r, 7, '#ff776c');
@@ -98,6 +98,7 @@ export function drawRoute(canvas, f) {
   g.save();
   g.translate(X(p.x), Y(p.y));
   g.rotate(p.a);
+  g.scale(0.67, 0.67);
   g.shadowBlur = 10;
   g.shadowColor = '#ffb935';
   g.fillStyle = '#ffbf37';

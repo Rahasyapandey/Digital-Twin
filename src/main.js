@@ -1,3 +1,4 @@
+import { drawShift, installShift, task } from './ui/shift.js';
 import { installPage, drawPage, reachedTrigger, saveFrames } from './ui/control-page.js';
 import { installRoadEditor } from './ui/road-editor.js';
 import { bayBlocked } from './world/obstacles.js';
@@ -211,6 +212,7 @@ function setup() {
     option('', 'All groups') +
     [...new Set(a.channels.map((c) => c.group))].map((g) => option(g, g)).join('');
   $('num').textContent = fleet.assets.reduce((n, b) => n + b.channels.length, 0);
+  installShift(() => fleet, select, drawAll);
   select(0);
   view('mine');
   $('boot').remove();
@@ -248,6 +250,7 @@ function switchTab(id) {
   document.querySelector('main').classList.toggle('dashboard', id === 'twin');
   all('.page').forEach((p) => (p.hidden = p.id !== id));
   all('nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
+  if (id === 'twin') $('parkTruck').hidden = false;
   if (id === 'data') makeRows();
   hovered = '';
   dirty = true;
@@ -406,6 +409,18 @@ function drawScene() {
         $('pins').append(el);
       }
       const truck = id.startsWith('truck');
+      if (truck) {
+        const tight = anchors.some(
+          (other) =>
+            other !== pt &&
+            other.id.startsWith('truck') &&
+            Math.abs(other.x - pt.x) < 40 &&
+            Math.abs(other.y - pt.y) < 19,
+        );
+        const short = tight ? pt.label.slice(-2) : pt.label;
+        if (el.textContent !== short) el.textContent = short;
+        el.title = pt.label;
+      }
       el.className =
         (pt.label ? (truck ? 'flag' : 'station') : 'spot') +
         ' ' +
@@ -491,12 +506,14 @@ function drawFleet() {
     el.className = 'asset ' + (i === index ? 'current ' : '') + degree(b);
     el.querySelector('.unitState').innerHTML = '<b class="led"></b>' + state(b);
     const mission = b.pending || b.mission;
-    el.querySelector('.unitType').textContent = mission
-      ? (b.pending ? 'Queued → ' : b.arrival ? 'At ' : 'Going to ') + locations[mission]
-      : b.p.name;
+    el.querySelector('.unitType').textContent = task(b);
     el.title = b.p.name + ' · ' + locations[mission || b.run.truck.target];
     el.querySelector('.capacity').innerHTML =
-      'Payload <strong>' + b.values.payload.toFixed(1) + ' / ' + b.p.cap + ' t</strong>';
+      '<strong>' +
+      b.values.payload.toFixed(1) +
+      ' t</strong> · ' +
+      b.trips +
+      (b.trips === 1 ? ' trip' : ' trips');
     el.querySelector('.bar b').style.width = b.values.util + '%';
   });
   map($('mini'), fleet, index);
@@ -504,10 +521,20 @@ function drawFleet() {
 function routeLabel(asset) {
   const { pending, mission, arrival, request } = asset;
   const t = asset.run.truck;
+  if (t.depotHold) return 'Workshop · Awaiting release';
+  if (t.staged && fleet.dispatchHeld) return 'Workshop · Dispatch held';
+  if (t.staged)
+    return (
+      'Workshop · ' +
+      (asset.slot <= asset.now
+        ? 'Waiting for clearance'
+        : 'Release in ' + Math.ceil(asset.slot - asset.now) + ' s')
+    );
   if (t.noRoute) return (t.roadHold || 'Waiting for a road') + ' · ' + locations[t.target];
   if (t.route[0]?.pass) return 'Via ' + t.route[0].pass + ' bay · ' + locations[t.target];
   if (pending) return 'After service · ' + locations[pending];
   if (arrival) return locations[mission] + ' · Awaiting release';
+  if (t.yieldTo) return 'Yielding to ' + t.yieldTo + ' · ' + locations[t.zone];
   if (t.mergeWait) return 'Waiting to rejoin · ' + locations[t.target];
   if (request && !t.route[0]?.bay) return 'Stop · Next free bay';
   if (t.parked) return t.route[0].bay + ' bay · Awaiting release';
@@ -635,6 +662,7 @@ function drawAll() {
     return;
   }
   drawFleet();
+  drawShift(fleet, a);
   drawController();
   drawChart();
   if (tab === 'data') drawRows();
@@ -696,7 +724,7 @@ function pause(value) {
 }
 $('pause').onclick = () => pause(!paused);
 $('rate').onclick = () => {
-  rate = rate === 4 ? 1 : rate * 2;
+  rate = rate === 16 ? 1 : rate * 2;
   $('rate').textContent = rate + '×';
 };
 $('restart').onclick = () => $('confirm').showModal();
@@ -815,9 +843,12 @@ let last = 0,
 function tick(t) {
   const elapsed = last ? Math.min(0.4, (t - last) / 1000) : 0;
   last = t;
+  if (paused) buffer = 0;
   if (!paused) {
-    buffer += elapsed * rate * 60;
-    while (buffer >= 1) {
+    // Limit work per paint on slower GPUs. Never enlarge a controller step.
+    buffer = Math.min(buffer + elapsed * rate * 60, 120);
+    const deadline = performance.now() + 45;
+    while (buffer >= 1 && performance.now() < deadline) {
       advance(fleet);
       buffer--;
       if (tab === 'control' && reachedTrigger(a.frames.at(-1), $('csCatch').value)) {

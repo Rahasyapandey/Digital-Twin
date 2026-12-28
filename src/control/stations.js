@@ -1,3 +1,4 @@
+import { stops } from '../world/route-map.js';
 import { plan } from '../planning/shortest-path.js';
 import { station } from '../world/scenarios.js';
 import { hypot, abs, angle, toRad, clamp, min, smooth } from '../shared/math.js';
@@ -38,7 +39,10 @@ export function park(truck, dt, note) {
   truck.wait += dt;
   if (truck.target === 'load') {
     const p = truck.pose,
-      aligned = hypot(p.x - 962, p.y - 574) < 2 && abs(angle(p.a)) < toRad(3) && truck.v === 0;
+      aligned =
+        hypot(p.x - stops.load.x, p.y - stops.load.y) < 2 &&
+        abs(angle(p.a - Math.PI)) < toRad(3) &&
+        truck.v === 0;
     if (!aligned) {
       truck.state = 'align';
       return;
@@ -70,6 +74,6 @@ export function park(truck, dt, note) {
     }
   } else {
     truck.state = 'complete';
-    note('Returned to start');
+    note('Returned to workshop');
   }
 }

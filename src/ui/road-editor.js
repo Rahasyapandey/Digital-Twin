@@ -30,21 +30,21 @@ export function installRoadEditor(getFleet, onChange, isPaused, pause) {
     <p>Select a point or road to add a rock. Select it again to clear it.</p>
     <div class="roadLayout">
       <div class="roadMap">
-        <svg viewBox="0 0 1180 740" aria-hidden="true">
+        <svg viewBox="0 0 2600 2020" aria-hidden="true">
           <g fill="none" stroke-linejoin="round" stroke-linecap="round">
             <g stroke="#375067" stroke-width="38">${routes}</g>
             <g stroke="#213649" stroke-width="31">${routes}</g>
             <g stroke="#7f9aac" stroke-width="3" stroke-dasharray="9 10">${routes}</g>
           </g>
-          <g fill="#bbd0df" font-size="30" font-weight="600" text-anchor="middle">
-            <text x="235" y="503">Start</text><text x="962" y="655">Load</text><text x="338" y="110">Crusher</text>
+          <g fill="#bbd0df" font-size="59" font-weight="600" text-anchor="middle">
+            <text x="645" y="1470">Workshop</text><text x="1160" y="966">Excavation</text><text x="2275" y="1190">Unloading</text>
           </g>
         </svg>
-        ${entries.map((s, i) => `<button data-site="${s.id}" title="${s.label}" aria-label="${s.label}" style="left:${(100 * s.x) / 1180}%;top:${(100 * s.y) / 740}%">${i + 1}</button>`).join('')}
+        ${entries.map((s, i) => `<button data-site="${s.id}" title="${s.label}" aria-label="${s.label}" style="left:${(100 * s.x) / 2600}%;top:${(100 * s.y) / 2020}%">${i + 1}</button>`).join('')}
       </div>
-      <div class="roadList"><h3>Haul roads</h3>${entries.slice(0, 8).map(item).join('')}<h3>Bay roads</h3>${entries
-        .slice(8)
-        .map((s, i) => item(s, i + 8))
+      <div class="roadList"><h3>Haul roads</h3>${entries.slice(0, -4).map(item).join('')}<h3>Bay roads</h3>${entries
+        .slice(-4)
+        .map((s, i) => item(s, i + entries.length - 4))
         .join('')}</div>
     </div>
     <p id="roadMsg" role="status"></p>

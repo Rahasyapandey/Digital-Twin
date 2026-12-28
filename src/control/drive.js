@@ -12,6 +12,7 @@ export function drive(t, dt, autoRoute, note, rescan) {
   t.control = command(t, obs, dt, Math.max(0, remaining));
   move(t, t.control, dt);
   if (t.parked) return;
+  if (t.staged) return;
   if (obs.noRoute) {
     t.state = t.v > 0 ? 'brake' : 'blocked';
     return;

@@ -23,7 +23,7 @@
       </nav>
       <div class="toolbar">
         <div id="stream">
-          <b class="led"></b><span id="live">SIM LIVE</span><time id="time">00:00:20</time>
+          <b class="led"></b><span id="live">SIM LIVE</span><time id="time">00:00:00</time>
         </div>
         <button id="pause" aria-label="Pause simulation"><i data-i="pause"></i></button
         ><button id="rate" title="Change simulation speed">1×</button
@@ -38,7 +38,7 @@
       <aside class="fleet panel">
         <div class="heading">
           <h2><i data-i="truck"></i>Fleet</h2>
-          <span class="tag">03 units</span>
+          <span class="tag">07 units</span>
         </div>
         <div id="units"></div>
         <div class="mapwrap">
@@ -51,7 +51,7 @@
           <button id="map" data-mode="mine" title="Open mine view">
             <canvas id="mini"></canvas>
           </button>
-          <div class="row footdata">Coal delivered<strong id="total"></strong></div>
+          <div class="row footdata">Ore delivered<strong id="total"></strong></div>
         </div>
       </aside>
       <section class="center">
@@ -70,9 +70,9 @@
                     <option value="west">West bay</option>
                   </optgroup>
                   <optgroup label="Service stops">
-                    <option value="load">Loading bay</option>
-                    <option value="dump">Crusher</option>
-                    <option value="start">Start bay</option>
+                    <option value="load">Excavation</option>
+                    <option value="dump">Unloading</option>
+                    <option value="start">Workshop</option>
                   </optgroup>
                 </select>
                 <button id="sendTruck" disabled>Send<i data-i="arrow"></i></button>
@@ -115,6 +115,10 @@
                 ><button id="full" title="Full screen"><i data-i="expand"></i></button>
               </div>
             </div>
+          </div>
+          <div id="cycleStrip" class="panel">
+            <strong id="cycleNumber"></strong><span>Workshop</span><span>Excavation</span
+            ><span>Unloading</span><span>Return</span>
           </div>
           <div id="metrics"></div>
         </section>
@@ -168,6 +172,21 @@
         </section>
       </section>
       <aside class="side">
+        <section id="scheduleCard" class="panel">
+          <button id="showSchedule" title="Open live schedule and workshop controls">
+            <i data-i="log"></i>Shift schedule<i data-i="arrow"></i>
+          </button>
+          <div class="shiftTop"><span id="waitingCount"></span><span id="doneTrips"></span></div>
+          <div class="zoneRow">Next departure<b id="nextTruck"></b></div>
+          <div class="zoneRow">Excavation<b id="slot-load"></b></div>
+          <div class="zoneRow">Unloading<b id="slot-dump"></b></div>
+          <div class="measurePair">
+            <div title="Nearest two truck centres right now">Closest pair<b id="closest"></b></div>
+            <div title="Overlaps of simulated truck footprints this shift">
+              Overlaps<b id="overlaps"></b>
+            </div>
+          </div>
+        </section>
         <div class="panel trace">
           <div class="row">
             <div class="trace-title">
@@ -196,7 +215,7 @@
     </main>
     <section id="control" hidden aria-label="Control system"></section>
     <footer>
-      <span><b></b>Underground coal mine · Shift A</span
+      <span><b></b>Open pit · Spiral ramp · Shift A</span
       ><span
         >Simulated data &nbsp; / &nbsp; 5 Hz telemetry &nbsp; / &nbsp; <span id="num"></span> fleet
         channels</span

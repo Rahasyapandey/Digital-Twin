@@ -10,6 +10,10 @@ const fields = [
   ['turn', 'Steering direction', ''],
   ['reason', 'Decision explanation', ''],
   ['leader', 'Lead vehicle on the route when present', ''],
+  ['completed_cycles', 'Completed unloads followed by workshop returns', ''],
+  ['workshop_queue', 'Truck staged for dispatch', ''],
+  ['service_zone', 'Reserved area approached by this truck', ''],
+  ['yielding_to', 'Service area owner with priority', ''],
   ['delivered_t', 'Cumulative delivered mass after tipping', 't'],
 ];
 const rows = [
@@ -24,7 +28,7 @@ for (const id of new Set(all.map((c) => c.id))) {
     c.group,
     c.name,
     c.unit,
-    channels(profiles[0]).some((x) => x.id === c.id) ? 'All' : 'HT-02',
+    channels(profiles[0]).some((x) => x.id === c.id) ? 'All' : 'HT-02 / HT-05',
   ]);
 }
 await mkdir('docs', { recursive: true });

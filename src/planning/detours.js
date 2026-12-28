@@ -19,7 +19,7 @@ export function setDetour(fleet, a) {
   t.detourChanged = false;
   t.approachBlocked = fleet.rocks.includes('start');
   if (!edge || t.parked) return;
-  // The short straight is sensor-triggered. An operator-reported tunnel
+  // The short straight is sensor-triggered. An operator-reported bypass
   // obstruction makes the parallel South bay the remaining escape road.
   if (edge.to === 'A' && fleet.rocks.includes('bypass')) {
     const south = spurs[0];
@@ -29,7 +29,17 @@ export function setDetour(fleet, a) {
   // Single-lane sites have no parallel exit. Allow a visible obstruction
   // to trigger braking first, then mark the route unavailable after the dwell.
   // The map also supplies a stopping margin on a blind approach.
-  for (const id of ['start', 'load', 'bend']) {
+  for (const id of [
+    'start',
+    'load',
+    'descent',
+    'ridge',
+    'lower',
+    'floor',
+    'bend',
+    'return',
+    'yard',
+  ]) {
     const site = sites[id];
     if (!fleet.rocks.includes(id)) continue;
     const remaining = edge.base ? edge.join - t.s + base.len - edge.exit : edge.len - t.s;
@@ -50,7 +60,7 @@ export function setDetour(fleet, a) {
   // Reported closures around blind corners must be considered before the turn.
   // Re-evaluate at every tick so a newly free bay can be used from a stop.
 
-  for (const id of ['east', 'north', 'west']) {
+  for (const id of ['east', 'west', 'north']) {
     const site = sites[id];
     if (!fleet.rocks.includes(id) || site.edge !== base || t.s >= site.s) continue;
     const via = spurs.find((e) => e.bay === site.alternate);

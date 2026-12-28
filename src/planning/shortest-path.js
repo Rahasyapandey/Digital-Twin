@@ -1,6 +1,6 @@
 import { edges } from '../world/route-map.js';
 
-// Directed shortest path over the open tunnel segments.
+// Directed shortest path over the open haul roads.
 function plan(start, target, closed) {
   const blocked = closed instanceof Set ? closed : new Set([closed]);
   const pending = [{ at: start, d: 0, path: [] }],

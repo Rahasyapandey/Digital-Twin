@@ -1,17 +1,17 @@
 const scenarios = {
   clear: { label: 'Clear lane' },
-  side: { label: 'Rock beside lane', rock: [531, 611] },
-  block: { label: 'Rock in lane', rock: [531, 574] },
-  dust: { label: 'Dust + rock', rock: [531, 574], dust: true },
+  side: { label: 'Rock beside lane', rock: [1442, 1617] },
+  block: { label: 'Rock in lane', rock: [1442, 1580] },
+  dust: { label: 'Dust + rock', rock: [1442, 1580], dust: true },
 };
-const station = { load: 'Loading bay', dump: 'Unloading bay', start: 'Truck start' };
+const station = { load: 'Excavation', dump: 'Unloading bay', start: 'Workshop' };
 const titles = {
   drive: 'In transit',
   brake: 'Braking',
   blocked: 'Path blocked',
   replan: 'Taking bypass',
   align: 'Checking alignment',
-  loading: 'Loading coal',
+  loading: 'Loading ore',
   tip: 'Tipping bed',
   lower: 'Lowering bed',
   complete: 'Cycle complete',

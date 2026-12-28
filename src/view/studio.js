@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { vehicle } from './vehicle.js';
 import { software } from './fallback.js';
-import { spurs } from '../world/route-map.js';
+import { spurs, stops } from '../world/route-map.js';
 import { mineWorld } from './mine.js';
 const PI = Math.PI;
 const clip = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -85,11 +85,15 @@ function pad() {
 }
 export function studio(canvas, assets, roadAt, callbacks) {
   let render;
-  const gl = canvas.getContext('webgl2', {
-    alpha: true,
-    antialias: true,
-    preserveDrawingBuffer: true,
-  });
+  // A presentation computer can expose WebGL even when its driver stalls.
+  const forceSoftware = new URLSearchParams(window.location.search).get('render') === 'software';
+  const gl =
+    !forceSoftware &&
+    canvas.getContext('webgl2', {
+      alpha: true,
+      antialias: true,
+      preserveDrawingBuffer: true,
+    });
   if (gl) {
     render = new T.WebGLRenderer({
       canvas,
@@ -103,7 +107,7 @@ export function studio(canvas, assets, roadAt, callbacks) {
     render.outputColorSpace = T.SRGBColorSpace;
   } else render = software(canvas);
   const scene = new T.Scene(),
-    cam = new T.PerspectiveCamera(30, 1, 0.05, 600),
+    cam = new T.PerspectiveCamera(30, 1, 0.1, 1750),
     ray = new T.Raycaster();
   const models = assets.map((a) => vehicle(a.p)),
     floor = pad();
@@ -207,11 +211,14 @@ export function studio(canvas, assets, roadAt, callbacks) {
       m.update(tr);
       if (inspection) {
         m.root.position.set(0, 0, 0);
-        m.root.rotation.y = 0;
+        m.root.rotation.set(0, 0, 0);
         m.root.scale.setScalar(1);
       } else {
-        m.root.position.copy(mine.point(tr.pose.x, tr.pose.y, 0.03));
-        m.root.rotation.y = PI - tr.pose.a;
+        const { x, y, a } = tr.pose;
+        m.root.position.copy(mine.point(x, y, 0.18));
+        const front = mine.point(x + 30 * Math.cos(a), y + 30 * Math.sin(a)),
+          back = mine.point(x - 30 * Math.cos(a), y - 30 * Math.sin(a));
+        m.root.rotation.set(0, PI - a, -Math.atan2(front.y - back.y, 6), 'YXZ');
         m.root.scale.setScalar(0.88);
       }
     });
@@ -222,14 +229,14 @@ export function studio(canvas, assets, roadAt, callbacks) {
     } else {
       mine.update(callbacks.fleet, active);
       if (mode === 'mine') {
-        target.set(0, 0, 2);
-        view(yaw, pitch, Math.max(148, 246 / cam.aspect) * zoom);
+        target.set(0, -5, 1);
+        view(yaw, pitch, Math.max(368, 530 / cam.aspect) * zoom);
       } else {
         target.copy(models[index].root.position);
         target.y += 1.65;
         if (t.target === 'load' && !t.route.length) {
-          target.set(33, 1.5, 23);
-          view(yaw - 1.21, 0.33 + pitch, Math.max(33, 40 / cam.aspect) * zoom);
+          target.copy(mine.point(1172, 838, 2.2));
+          view(yaw + 1.18, 0.22 + pitch, Math.max(37, 45 / cam.aspect) * zoom);
         } else
           view(yaw - t.pose.a - PI / 2 + 0.17, pitch + 0.15, Math.max(21, 26 / cam.aspect) * zoom);
       }
@@ -245,7 +252,7 @@ export function studio(canvas, assets, roadAt, callbacks) {
         if (['coolant', 'radar', 'rpm'].includes(s.id) && cam.position.x > -2.4) continue;
         if (s.id === 'hyd' && cam.position.z < 3) continue;
         if (s.id === 'payload') {
-          world.y = Math.max(world.y, active.index === 2 ? 3.01 : 3.82);
+          world.y = Math.max(world.y, active.p.kind === 2 ? 3.01 : 3.82);
         }
         const p = project(world);
         if (p.visible) points.push({ ...p, id: s.id });
@@ -258,30 +265,23 @@ export function studio(canvas, assets, roadAt, callbacks) {
           label: assets[i].p.id,
         }),
       );
-      for (const [x, y, label] of [
-        [892, 488, 'LOAD'],
-        [236, 509, 'START'],
-        [335, 98, 'CRUSHER'],
-        [542, 291, 'BYPASS'],
+      for (const [x, y, label, name] of [
+        [stops.load.x, 965, 'LOAD', 'EXCAVATION'],
+        [682, 1730, 'START', 'WORKSHOP'],
+        [2314, 1030, 'CRUSHER', 'UNLOADING'],
       ])
-        points.push({
-          ...project(mine.point(x, y, 6)),
-          label: { LOAD: 'LOADING BAY', START: 'START BAY' }[label] || label,
-          id: label,
-        });
-      for (const e of spurs) {
-        const p = project(mine.point(e.stand.x, e.stand.y, 4));
-        const id = e.bay.toUpperCase();
-        const stand = project(mine.point(e.stand.x, e.stand.y, 0.6));
-        // Keep labels off the moving truck flags at the default mine view.
-        if (id === 'SOUTH') p.y += 25;
-        else if (id === 'NORTH') p.y -= Math.min(46, Math.max(34, h * 0.14));
-        else {
-          const x = p.x + (id === 'EAST' ? 86 : -63);
-          if (x >= 40 && x <= w - 40) p.x = x;
-          else p.y -= 29;
+        points.push({ ...project(mine.point(x, y, 7)), label: name, id: label });
+      if (w > 545) {
+        for (const e of spurs) {
+          const stand = project(mine.point(e.stand.x, e.stand.y, 0.5));
+          const id = e.bay.toUpperCase(),
+            p = { ...stand };
+          if (id === 'SOUTH') p.y += 17;
+          if (id === 'NORTH') p.y += 19;
+          if (id === 'WEST') p.y -= 24;
+          if (id === 'EAST') p.y -= 24;
+          points.push({ ...p, id, label: id + ' BAY', stand });
         }
-        points.push({ ...p, id, label: id + ' BAY', stand });
       }
       callbacks.fleet.points.forEach(([x, y], i) =>
         points.push({
@@ -345,7 +345,7 @@ export function studio(canvas, assets, roadAt, callbacks) {
   };
   canvas.ondblclick = reset;
   function scale(f) {
-    zoom = clip(zoom * f, 0.51, 1.61);
+    zoom = clip(zoom * f, mode === 'mine' ? 0.32 : 0.51, 1.61);
     callbacks.invalidate();
   }
   canvas.addEventListener(

@@ -2875,3 +2875,444 @@ main {
     display: none;
   }
 }
+/* Open pit shift console */
+#twin {
+  grid-template-rows: auto minmax(0, 1fr) 39px 82px;
+  gap: 10px;
+}
+#cycleStrip {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 560;
+  color: #94a9bc;
+}
+#cycleStrip strong {
+  color: #f4c863;
+  margin-right: 6px;
+}
+#cycleStrip span {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#cycleStrip span:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+}
+#cycleStrip span:not(:last-child):after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #344655;
+}
+#cycleStrip span.here {
+  color: var(--gold);
+}
+#cycleStrip span.done {
+  color: var(--mint);
+}
+#cycleStrip span.here:before,
+#cycleStrip span.done:before {
+  background: currentColor;
+}
+#twin #metrics {
+  padding: 5px 0;
+}
+#metrics canvas {
+  max-width: 42px;
+  height: 19px;
+}
+#twin #metrics div {
+  font-size: 17px;
+}
+.fleet #units {
+  gap: 6px;
+  padding-inline: 8px;
+  overflow: auto;
+}
+#units button.asset {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36% 1fr;
+  grid-template-rows: auto 1fr 1fr 3px;
+  align-items: center;
+  padding: 7px 9px 6px;
+  column-gap: 7px;
+  min-height: 68px;
+  flex: 1 0 0;
+}
+#units .unitName,
+#units .bar {
+  grid-column: 1/-1;
+}
+#units .unitName {
+  font-size: 13px;
+}
+#units .unitState {
+  font-size: 10px;
+}
+#units .asset img {
+  grid-row: 2/4;
+  width: 100%;
+  height: 100%;
+  max-height: 57px;
+  object-fit: contain;
+  min-height: 0;
+}
+#units .asset .unitType,
+#units .capacity {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+#units .capacity {
+  font-size: 10px;
+}
+#units .bar {
+  display: block;
+}
+#scheduleCard {
+  flex: none;
+  padding: 12px 14px;
+}
+#showSchedule {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.4px;
+}
+#showSchedule svg:first-child {
+  color: #9fb6ca;
+}
+#showSchedule svg:last-child {
+  margin-left: auto;
+  color: #5ad6ee;
+}
+#showSchedule:hover {
+  color: #75dff7;
+}
+.shiftTop,
+.zoneRow,
+.measurePair,
+.shiftOptions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: #a3b6c9;
+}
+.shiftTop {
+  margin: 10px 0 7px;
+  border-radius: 6px;
+  padding: 7px 9px;
+  background: #1a2b39;
+  color: #84d8ea;
+  font-weight: 600;
+  font-size: 11px;
+}
+.zoneRow {
+  padding: 4px 0;
+  font-size: 11.5px;
+}
+.zoneRow b {
+  color: #d9e6ef;
+  font-weight: 550;
+}
+#nextTruck {
+  color: var(--gold);
+}
+.measurePair {
+  border-top: 1px solid var(--border);
+  padding-top: 9px;
+  margin-top: 7px;
+  font-size: 11px;
+}
+.measurePair div {
+  width: 50%;
+}
+.measurePair div + div {
+  border-left: 1px solid var(--border);
+  padding-left: 13px;
+}
+.measurePair b {
+  display: block;
+  color: #e2edf7;
+  letter-spacing: -0.4px;
+  margin-top: 3px;
+  font-size: 16px;
+}
+.side .trace {
+  flex: 0 0 24%;
+  min-height: 126px;
+  max-height: 235px;
+}
+#manifest {
+  width: min(810px, 96vw);
+  max-width: none;
+  padding: 20px;
+}
+#manifest::backdrop {
+  background: #030a11c9;
+  backdrop-filter: blur(4px);
+}
+#manifest p {
+  font-size: 12px;
+  color: #b9c8d7;
+  line-height: 1.6;
+}
+.shiftOptions {
+  padding: 10px 0;
+  margin-top: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-block: 1px solid var(--border);
+}
+.shiftOptions label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.shiftOptions select,
+#planClose,
+#gate {
+  width: auto;
+  padding: 0 10px;
+  height: 32px;
+  color: #ffce70;
+  border: 1px solid #58606a;
+  background: #1b2a36;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.planScroll {
+  overflow: auto;
+}
+.planRow {
+  display: grid;
+  grid-template-columns: 0.7fr 1.4fr 1.3fr 1fr 0.83fr 0.6fr;
+  gap: 8px;
+  min-width: 610px;
+  width: 100%;
+  height: 42px;
+  align-items: center;
+  border: 0;
+  text-align: left;
+  font-size: 12px;
+  padding: 0 12px;
+  color: #d5e1ee;
+  border-radius: 0;
+}
+#planHeader {
+  color: #98afc3;
+  height: 28px;
+}
+#planRows button:nth-child(odd) {
+  background: #16212e;
+}
+#planRows button:hover {
+  background: #203543;
+}
+#planRows b {
+  color: var(--gold);
+}
+#planStats {
+  color: var(--mint);
+  line-height: 1.5;
+  font-size: 12px;
+}
+#pins .flag {
+  padding: 2px 4px;
+  font-size: 9px;
+  letter-spacing: 0;
+  background: #07131aeb;
+  font-weight: 700;
+  transform: translate(-50%, -108%);
+}
+#pins .station {
+  font-size: 9px;
+  padding: 3px 6px;
+  letter-spacing: 0.45px;
+}
+#pins .bayPin {
+  font-size: 8px;
+  padding: 2px 4px;
+}
+#roadEditor .roadMap {
+  aspect-ratio: 2600/2020;
+}
+#roadEditor .roadMap button {
+  width: 18px;
+  font-size: 9px;
+}
+#roadEditor .roadList button {
+  height: 32px;
+}
+@media (min-width: 976px) {
+  main {
+    grid-template-columns: clamp(205px, 16vw, 250px) minmax(0, 1fr) clamp(251px, 20vw, 307px);
+    grid-template-rows: max(608px, calc(100dvh - 104px - var(--g)));
+  }
+  .side {
+    gap: 9px;
+  }
+  .events {
+    min-height: 135px;
+  }
+  .asset .bar {
+    height: 2px;
+  }
+  #units .asset.current img {
+    filter: drop-shadow(0 0 6px #ffbe3033);
+  }
+}
+@media (max-height: 795px) and (min-width: 976px) {
+  main {
+    grid-template-rows: max(580px, calc(100dvh - 88px - var(--g)));
+  }
+  #scheduleCard {
+    padding: 9px 12px;
+  }
+  .shiftTop {
+    margin: 7px 0 3px;
+  }
+  .zoneRow {
+    padding: 3px 0;
+  }
+  .measurePair {
+    padding-top: 6px;
+    margin-top: 4px;
+  }
+  #twin {
+    grid-template-rows: auto minmax(0, 1fr) 35px 68px;
+    gap: 8px;
+  }
+  #metrics canvas {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  #cycleStrip {
+    font-size: 10px;
+    gap: 5px;
+    padding: 0 8px;
+  }
+  #units .asset .unitType {
+    font-size: 10px;
+  }
+  .dispatchBar #dispatchId {
+    display: none;
+  }
+}
+@media (max-width: 975px) {
+  main {
+    grid-template-columns: 187px minmax(0, 1fr);
+    grid-template-rows: 620px auto;
+  }
+  .side {
+    grid-template-rows: 218px 36px auto;
+    grid-template-columns: 1fr 1fr;
+  }
+  .side .trace {
+    max-height: none;
+  }
+  .side #parkTruck {
+    grid-column: 1/-1;
+  }
+  .side .events {
+    grid-column: 1/-1;
+    grid-row: 3;
+    height: 192px;
+  }
+}
+@media (max-width: 720px) {
+  .fleet {
+    height: 87px;
+  }
+  #units button.asset {
+    min-width: 107px;
+    display: flex;
+    align-items: stretch;
+    padding: 5px;
+    gap: 0;
+  }
+  #units .asset img {
+    height: 32px;
+    width: 72px;
+  }
+  #units .unitName {
+    flex-direction: row;
+    font-size: 11px;
+  }
+  #units .asset .unitType,
+  #units .capacity,
+  #units .bar {
+    display: none;
+  }
+  #units .unitState {
+    font-size: 8px;
+  }
+  #units .unitState .led {
+    display: none;
+  }
+  .side .trace {
+    flex: none;
+    height: 180px;
+  }
+  .center {
+    height: 570px;
+  }
+  #twin {
+    grid-template-rows: auto minmax(0, 1fr) 33px 64px;
+    gap: 7px;
+  }
+  #cycleStrip strong {
+    display: none;
+  }
+  #cycleStrip span {
+    font-size: 9px;
+    gap: 3px;
+  }
+  #cycleStrip span:before {
+    width: 5px;
+    height: 5px;
+  }
+  #twin #metrics div {
+    font-size: 14px;
+  }
+  #pins .flag {
+    font-size: 8px;
+    padding: 1px 2px;
+  }
+  #pins .station {
+    font-size: 8px;
+  }
+  #twin .dispatchBar #dispatchId {
+    display: block;
+  }
+  .roadLayout {
+    gap: 2px;
+  }
+  #roadEditor .roadList button {
+    height: 29px;
+  }
+  #roadEditor {
+    max-height: 93vh;
+  }
+  #roadEditor .roadMap button {
+    width: 15px;
+    font-size: 8px;
+  }
+}

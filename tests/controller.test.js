@@ -40,8 +40,8 @@ test('Dijkstra compares measured road lengths with two, one and zero available b
     plan('start', 'load', close)
       .reduce((s, e) => s + e.len / 10, 0)
       .toFixed(2);
-  assert.equal(routeLength('none'), '72.70');
-  assert.equal(routeLength('main'), '98.04');
+  assert.equal(routeLength('none'), '718.59');
+  assert.equal(routeLength('main'), '726.32');
   assert.equal(chooseBranch(), branches[0]);
   assert.equal(chooseBranch(true, false), branches[1]);
   assert.equal(chooseBranch(false, true), branches[0]);
@@ -53,14 +53,14 @@ test('An automatically selected bypass changes the integrated path and still sto
     a = f.assets[0];
   assignDestination(a, 'load');
   let turn = false;
-  const r = run(f, 2600, (frame) => {
-    if (frame.after.y < 420 && frame.path[0]?.name === 'bypass') turn = true;
+  const r = run(f, 9600, (frame) => {
+    if (frame.after.y < 1520 && frame.path[0]?.name === 'bypass') turn = true;
     return frame.state === 'held';
   });
   assert.ok(turn);
   assert.equal(r.state, 'held');
-  assert.ok(Math.abs(r.after.x - 962) < 2);
-  assert.ok(Math.abs(r.after.y - 574) < 2);
+  assert.ok(Math.abs(r.after.x - 1130) < 2);
+  assert.ok(Math.abs(r.after.y - 800) < 2);
   assert.equal(a.mission, 'load');
   releaseDestination(a);
   assert.ok(run(f, 100).after.speed > 0);
@@ -97,7 +97,7 @@ test('No route holds before A without a false arrival and opening the bypass let
   assert.equal(run(f, 120).after.x, stopped.after.x);
   assert.equal(toggleSite(f, 'bypass'), '');
   assert.equal(run(f, 1).path[1], branches[1]);
-  const service = run(f, 2000, (r) => r.state === 'loading');
+  const service = run(f, 9600, (r) => r.state === 'loading');
   assert.equal(service.state, 'loading');
   assert.equal(a.arrival.target, 'load');
   assert.equal(run(f, 440, (r) => r.state === 'held').state, 'held');
@@ -114,7 +114,7 @@ test('Either the South road or the South bay can reopen independently', () => {
 });
 test('Road changes after entry leave the current branch intact', () => {
   const f = lab();
-  const before = run(f, 300, (r) => r.path[0] === branches[0]);
+  const before = run(f, 520, (r) => r.path[0] === branches[0]);
   assert.equal(before.path[0], branches[0]);
   assert.equal(toggleSite(f, 'bypass'), '');
   assert.equal(run(f, 5).path[0], branches[0]);

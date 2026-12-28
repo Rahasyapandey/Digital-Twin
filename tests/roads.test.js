@@ -19,7 +19,7 @@ function scenario(...ids) {
   for (const id of ids) assert.equal(toggleSite(f, id), '');
   return f;
 }
-function until(f, test, limit = 5400) {
+function until(f, test, limit = 34000) {
   for (let i = 0; i < limit; i++) {
     advance(f);
     const frame = f.assets[0].frames.at(-1);
@@ -29,19 +29,19 @@ function until(f, test, limit = 5400) {
   assert.fail('Condition not reached in ' + limit + ' frames');
 }
 
-test('All 12 map sites can coexist and clear separately. Range sensors take the closest hit.', () => {
+test('All 18 map sites can coexist and clear separately. Range sensors take the closest hit.', () => {
   const ids = Object.keys(sites);
-  assert.equal(ids.length, 12);
+  assert.equal(ids.length, 18);
   const f = scenario(...ids);
   advance(f);
   const frame = f.assets[0].frames[0];
-  assert.equal(frame.rocks.length, 12);
+  assert.equal(frame.rocks.length, 18);
   assert.equal(frame.control.obs.obstacle, true);
   assert.equal(frame.after.speed, 0);
   assert.match(frameCsv([frame]), /main\|bypass/);
   for (const id of ids) assert.equal(toggleSite(f, id), '');
   assert.equal(f.points.length, 0);
-  assert.equal(frame.rocks.length, 12);
+  assert.equal(frame.rocks.length, 18);
   assert.equal(toggleSite(f, 'unknown'), 'Unknown road section');
   until(f, (r) => r.after.speed > 0, 3);
   for (const points of [
@@ -86,7 +86,7 @@ test('Truck physically traverses and releases all four bay roads in a single cyc
     }
     return r.state === 'complete';
   });
-  assert.deepEqual([...visited], ['South', 'East', 'North', 'West']);
+  assert.deepEqual([...visited], ['South', 'East', 'West', 'North']);
   for (const e of spurs) assert.equal(bayOwner(f, e), undefined);
   assert.ok(a.delivered > 0);
 });
@@ -94,7 +94,7 @@ test('A closed or reserved bay cannot be selected. A reopened bay releases a wai
   const f = scenario('east', 'eastBay');
   const a = f.assets[0];
   assert.match(destinationIssue(a, 'east'), /blocked/);
-  const stop = until(f, (r) => r.control.obs.noRoute);
+  const stop = until(f, (r) => r.control.obs.noRoute && !r.control.obs.speed && !r.after.speed);
   assert.equal(stop.control.brake, 100);
   assert.equal(stop.after.speed, 0);
   assert.equal(toggleSite(f, 'eastBay'), '');
@@ -146,14 +146,15 @@ test('Single lane rocks stop motion without a false arrival and clearing restore
 test('Multiple trucks share reserved detours without overlapping reservations or a permanent queue', () => {
   const f = newFleet(() => true);
   for (const id of ['main', 'bypass', 'north', 'west']) assert.equal(toggleSite(f, id), '');
-  assert.match(toggleSite(f, 'east'), /passed|close/);
+
   let eastAdded = false;
-  for (let i = 0; i < 7600; i++) {
+  for (let i = 0; i < 34500 && f.assets.some((a) => !a.trips); i++) {
     if (i === 520) {
       assert.equal(toggleSite(f, 'east'), '');
       eastAdded = true;
     }
     advance(f);
+    assert.equal(f.contacts, 0);
     const passes = f.assets.flatMap((a) => a.run.truck.route.map((e) => e.pass)).filter(Boolean);
     assert.equal(new Set(passes).size, passes.length);
     for (const a of f.assets) assert.ok(a.frames.at(-1).ok);

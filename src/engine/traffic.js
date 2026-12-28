@@ -32,7 +32,7 @@ export function separation(self, other) {
   if (self === other || other.run.truck.parked) return Infinity;
   const separate = a.edge?.name && b.edge?.name && a.edge.name !== b.edge.name;
   if (separate) {
-    // No phantom leader across the tunnel wall. Check both junctions.
+    // No phantom leader across the ramp divide. Check both junctions.
     const leftA = a.edge.len - a.s,
       leftB = b.edge.len - b.s;
     if (a.s < 108 && b.s < 108) return b.s > a.s ? b.s - a.s : Infinity;
@@ -96,6 +96,8 @@ export function dispatch(fleet) {
   for (const a of assets) {
     const t = a.run.truck;
     t.gap = Infinity;
+    t.zone = '';
+    t.yieldTo = '';
     t.leader = '';
     if (t.parked) continue;
     for (const b of assets) {

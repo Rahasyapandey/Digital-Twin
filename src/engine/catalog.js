@@ -33,6 +33,15 @@ export const profiles = [
     fill: 0.91,
   },
 ];
+profiles.forEach((p, i) => (p.kind = i));
+for (const [i, kind, color] of [
+  [4, 0, 0x41baae],
+  [5, 1, 0x45a1ee],
+  [6, 2, 0xe78442],
+  [7, 0, 0xd6d052],
+]) {
+  profiles.push({ ...profiles[kind], id: 'HT-0' + i, color });
+}
 export const wheels = {
   fl: 'Front left',
   fr: 'Front right',
@@ -127,6 +136,7 @@ export function channels(p) {
   return list;
 }
 export const phase = {
+  workshop: 'Workshop',
   held: 'Holding',
   parking: 'Pulling off',
   parked: 'Parked',
@@ -143,9 +153,9 @@ export const phase = {
   complete: 'Returned',
 };
 export const locations = {
-  start: 'Start bay',
-  load: 'Loading bay',
-  dump: 'Crusher',
+  start: 'Workshop',
+  load: 'Excavation',
+  dump: 'Unloading',
   north: 'North bay',
   east: 'East bay',
   south: 'South bay',
