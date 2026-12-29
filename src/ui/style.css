@@ -3316,3 +3316,1365 @@ main {
     font-size: 8px;
   }
 }
+/* Control room. The viewport and component path share one captured frame. */
+#control {
+  max-width: 1760px;
+  gap: 12px;
+}
+#control .csTransport {
+  position: sticky;
+  top: 4px;
+  z-index: 7;
+  background: #111b26f7;
+  box-shadow: 0 4px 10px #04090f33;
+}
+#control #mhSlow[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+#control .csTop #csTruck {
+  font-size: 14px;
+}
+#control .csTop .csEnd {
+  flex-wrap: wrap;
+}
+#control .csGrid {
+  grid-template-columns: 1.16fr 1fr;
+}
+#control #frameChecks {
+  scroll-margin: 78px;
+}
+.mhLayout,
+.mhBottom {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: clamp(210px, 16.7vw, 265px) minmax(0, 1fr) clamp(325px, 26.5vw, 450px);
+  min-width: 0;
+}
+.mhBottom {
+  grid-template-columns: 1.04fr 1fr;
+}
+.mhList,
+.mhDetail,
+.mhHero,
+.mhGraph,
+.mhAxles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mhList {
+  padding: 12px 10px 10px;
+}
+.mhSeg,
+.mhTools {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background: #0a121b;
+  border: 1px solid var(--border);
+  padding: 3px;
+  border-radius: 9px;
+}
+.mhSeg button,
+.mhTools button {
+  border-radius: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 570;
+  color: #aebfce;
+  flex: 1;
+  white-space: nowrap;
+}
+.mhSeg button:hover,
+.mhTools button:hover {
+  background: #192b39;
+  color: #fff;
+}
+.mhSeg [aria-pressed='true'] {
+  background: #24394c;
+  color: #f0f7ff;
+  box-shadow: 0 1px 4px #0004;
+}
+#actList,
+#sensList {
+  margin: 9px 0 6px;
+  flex: 1;
+  display: grid;
+  grid-auto-rows: minmax(35px, 1fr);
+  gap: 2px;
+}
+.mhList [data-hw] {
+  width: 100%;
+  border: 1px solid transparent;
+  justify-content: start;
+  padding: 0 7px;
+  border-radius: 7px;
+  color: #c8d6e5;
+  gap: 8px;
+  min-height: 34px;
+  font-size: clamp(11px, 0.88vw, 14px);
+  text-align: left;
+}
+#control [data-hw] svg {
+  width: 15px;
+  height: 15px;
+  color: #859caf;
+}
+.mhList button[data-hw]:hover {
+  background: #172636;
+  color: #fff;
+}
+.mhList [data-hw] b {
+  font-size: clamp(10px, 0.8vw, 12px);
+  letter-spacing: -0.15px;
+  color: #95c4d8;
+  margin-left: auto;
+  font-weight: 550;
+  white-space: nowrap;
+}
+#control .mhList [data-hw][aria-pressed='true'] {
+  background: #312a1e;
+  border-color: #8c6c33;
+  color: #ffcf68;
+}
+#control .mhList [data-hw][aria-pressed='true'] :is(b, svg) {
+  color: var(--gold);
+}
+#mhChecks {
+  font-size: 11px;
+  background: #102825;
+  color: #60d9b3;
+  padding: 8px 4px;
+  border-radius: 6px;
+  margin-top: 4px;
+}
+#mhChecks:hover {
+  background: #163836;
+}
+#mhChecks.alert {
+  color: var(--red);
+  background: #3a2023;
+}
+.mhHero.panel {
+  background: radial-gradient(ellipse at 50% 47%, #22394a 0, #152330 40%, #0e1822 74%);
+  position: relative;
+}
+.mhHead,
+.mhBar,
+.mhTitle,
+.mhGraphFooter,
+.mhStep > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.mhHead {
+  padding: 14px 16px 0;
+  z-index: 1;
+}
+#control #mhName {
+  font-size: clamp(14px, 1.12vw, 19px);
+  margin: 0 0 3px;
+  letter-spacing: -0.28px;
+}
+#mhModel,
+.mhBar,
+#axleLabel,
+.mhGraphFooter,
+#mhLegend,
+.mhStep > div span {
+  color: #a0b3c5;
+  font-size: 11px;
+}
+#mhStage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  flex: 1;
+  min-height: clamp(269px, 34vh, 453px);
+}
+#mhStage:before {
+  content: '';
+  position: absolute;
+  inset: 24% -55% -37%;
+  background:
+    repeating-linear-gradient(0deg, #54789429 0 1px, transparent 1px 34px),
+    repeating-linear-gradient(90deg, #54789426 0 1px, transparent 1px 34px);
+  transform: perspective(380px) rotateX(59deg);
+  mask-image: radial-gradient(ellipse, #000 5%, transparent 72%);
+}
+#mhStage:after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  bottom: 9%;
+  left: 18%;
+  width: 64%;
+  height: 28%;
+  border-radius: 50%;
+  transform: rotate(-5deg);
+  background: radial-gradient(ellipse, #02070cce 10%, transparent 68%);
+}
+#mhCanvas,
+#mhStage svg.mhWires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#mhCanvas {
+  cursor: grab;
+  touch-action: none;
+  z-index: 1;
+}
+#mhCanvas:active {
+  cursor: grabbing;
+}
+#mhStage .mhWires {
+  pointer-events: none;
+  z-index: 2;
+}
+.mhPin {
+  position: absolute;
+  z-index: 3;
+  transform: translateY(-50%);
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: #b2e8f5;
+  background: #0b1a26e8;
+  border: 1px solid #396079;
+  white-space: nowrap;
+  font-size: clamp(10px, 0.86vw, 13px);
+  font-weight: 550;
+  box-shadow: 0 2px 7px #09131d55;
+}
+.mhPin.east {
+  transform: translate(-100%, -50%);
+}
+.mhPin.chosen,
+.mhPin:hover {
+  background: #332913;
+  color: var(--gold);
+  border-color: #cf9e3f;
+}
+.mhBar {
+  padding: 0 15px 11px;
+  z-index: 2;
+}
+#mhState {
+  font-size: 12px;
+  color: #c2d3de;
+  display: flex;
+  align-items: center;
+  font-weight: 520;
+}
+#mhState:before {
+  content: '';
+  background: var(--mint);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 9px #50ddb17a;
+  margin-right: 7px;
+}
+.mhTools {
+  padding: 2px;
+  gap: 2px;
+}
+.mhTools button {
+  padding: 0;
+  width: 27px;
+  height: 26px;
+  min-height: 0;
+}
+#control .mhTools svg {
+  width: 15px;
+  height: 15px;
+}
+.mhMetrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+  background: #101b26;
+}
+.mhMetrics div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: clamp(10px, 1.2vw, 22px);
+}
+.mhMetrics div + div {
+  border-left: 1px solid var(--border);
+}
+.mhMetrics span {
+  font-size: 11px;
+  color: #9dafc2;
+}
+.mhMetrics strong {
+  font-size: clamp(13px, 1.14vw, 18px);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mhDetail {
+  padding: 15px 17px 12px;
+  gap: 6px;
+}
+.mhTitle {
+  font-size: 11px;
+  letter-spacing: 0.55px;
+  text-transform: uppercase;
+  color: #a7bdcf;
+  font-weight: 600;
+}
+#mhPhase {
+  border-radius: 5px;
+  background: #10302d;
+  color: #67dfbb;
+  padding: 4px 7px;
+  letter-spacing: 0.05px;
+  font-size: 11px;
+  text-transform: none;
+}
+#control #mhTitle {
+  font-size: clamp(17px, 1.43vw, 23px);
+  font-weight: 650;
+  margin: 0 0 6px;
+  letter-spacing: -0.48px;
+}
+.mhSteps {
+  display: grid;
+  flex: 1;
+  grid-template-rows: repeat(4, auto);
+}
+.mhStep {
+  position: relative;
+  padding: 0 0 10px 32px;
+}
+.mhStep:not(:last-child):before {
+  content: '';
+  position: absolute;
+  width: 1px;
+  top: 23px;
+  left: 10px;
+  bottom: 1px;
+  background: #35485a;
+}
+.mhStep i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  font-size: 10.5px;
+  font-style: normal;
+  color: #aec5d6;
+  background: #1c2d3b;
+  border: 1px solid #364d62;
+  border-radius: 50%;
+  width: 21px;
+  height: 21px;
+}
+.mhStep > div {
+  min-height: 21px;
+}
+.mhStep > div span {
+  font-size: clamp(11px, 0.87vw, 13px);
+  font-weight: 580;
+  color: #e2eaf3;
+}
+.mhStep > div b {
+  font-size: clamp(12px, 1vw, 15px);
+  font-weight: 600;
+  color: var(--cyan);
+  text-align: right;
+  letter-spacing: -0.22px;
+}
+.mhStep:nth-child(2) b,
+.mhStep:nth-child(2) i {
+  color: var(--gold);
+}
+.mhStep:last-child b,
+.mhStep:last-child i {
+  color: var(--mint);
+}
+.mhStep p {
+  font-size: clamp(11px, 0.84vw, 13px);
+  line-height: 1.47;
+  color: #9cafc3;
+  margin-top: 3px;
+}
+.mhSource {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  width: 100%;
+  justify-content: flex-start;
+  color: #b3d9ed;
+  font-size: 12px;
+  font-weight: 520;
+}
+.mhSource svg:last-child {
+  margin-left: auto;
+}
+.mhSource:hover {
+  color: white;
+}
+.mhGraph,
+.mhAxles {
+  padding: 12px 16px;
+}
+#control .mhBottom .csHead {
+  min-height: 22px;
+}
+#control #mhGraphTitle {
+  color: var(--light);
+  font-size: 14px;
+}
+#mhLegend {
+  display: flex;
+  gap: 14px;
+}
+#mhLegend span:before {
+  display: inline-block;
+  width: 13px;
+  vertical-align: middle;
+  margin-right: 5px;
+  content: '';
+  border-top: 2px dashed var(--gold);
+}
+#mhLegend span:last-child:before {
+  border-top: 2px solid var(--cyan);
+}
+#mhPlot {
+  flex: 1;
+  min-height: 107px;
+  height: 0;
+  width: 100%;
+  margin: 5px 0;
+}
+.mhGraphFooter {
+  font-size: 10px;
+  color: #829baf;
+}
+.mhScroll {
+  overflow: auto;
+}
+.mhRow {
+  display: grid;
+  grid-template-columns: 1.16fr 0.62fr 0.76fr 1fr 1fr 0.74fr;
+  width: 100%;
+  text-align: right;
+  gap: 6px;
+  font-size: 11.5px;
+  padding: 5px;
+  border-radius: 4px;
+  color: #c8d7e4;
+  min-width: 435px;
+}
+.mhRow span:first-child {
+  text-align: left;
+  color: #eff4f9;
+}
+.mhHdr,
+.mhHdr span:first-child {
+  font-size: 10.5px;
+  color: #94aabd;
+  padding-top: 5px;
+}
+.mhRow span {
+  white-space: nowrap;
+}
+button.mhRow:hover {
+  background: #172c3c;
+}
+.mhRow[aria-pressed='true'],
+.mhRow[aria-pressed='true'] span:first-child {
+  color: var(--gold);
+  background: #30291b;
+}
+#control #axleLabel {
+  font-weight: 500;
+  color: var(--muted);
+}
+@media (min-width: 1060px) and (max-height: 820px) {
+  #control {
+    padding: 10px 14px;
+    gap: 9px;
+  }
+  .mhLayout,
+  .mhBottom {
+    gap: 9px;
+  }
+  #mhStage {
+    min-height: 236px;
+  }
+  .mhHead {
+    padding: 11px 12px 0;
+  }
+  .mhMetrics {
+    padding: 8px 0;
+  }
+  .mhDetail {
+    padding: 10px 13px;
+    gap: 5px;
+  }
+  .mhStep {
+    padding-bottom: 7px;
+  }
+  .mhStep p {
+    margin-top: 2px;
+  }
+  .mhList {
+    padding: 9px 8px;
+  }
+  .mhBar {
+    padding-bottom: 7px;
+  }
+  .mhGraph,
+  .mhAxles {
+    padding: 10px 13px;
+  }
+  .mhRow {
+    padding: 4px;
+  }
+  .mhGraphFooter {
+    margin-bottom: 2px;
+  }
+}
+@media (max-width: 1230px) {
+  .mhLayout {
+    grid-template-columns: 206px minmax(0, 1fr) 305px;
+    gap: 9px;
+  }
+  .mhList [data-hw] {
+    gap: 5px;
+    padding: 0 4px;
+  }
+  .mhHead {
+    padding: 11px 11px 0;
+  }
+  .mhHead .mhSeg button {
+    font-size: 11px;
+    padding-inline: 7px;
+  }
+  #mhModel {
+    font-size: 10px;
+  }
+  .mhDetail {
+    padding: 12px;
+  }
+  .mhPin {
+    padding: 4px 6px;
+  }
+  .mhRow {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .mhHdr {
+    font-size: 10px;
+  }
+}
+@media (max-width: 1060px) {
+  .mhLayout {
+    grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
+  }
+  .mhList {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: 156px 1fr;
+    gap: 10px;
+    grid-template-rows: auto auto;
+    align-items: center;
+  }
+  .mhList .mhSeg button {
+    padding: 0 5px;
+    font-size: 11px;
+  }
+  #mhChecks {
+    margin: 0;
+    font-size: 10px;
+  }
+  #actList,
+  #sensList {
+    grid-row: 1/3;
+    grid-column: 2;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 0;
+  }
+  .mhList [data-hw] {
+    font-size: 11px;
+    justify-content: center;
+    min-height: 29px;
+    background: #172532;
+  }
+  .mhList [data-hw] svg {
+    display: none;
+  }
+  #actList,
+  #sensList {
+    grid-auto-rows: minmax(29px, 1fr);
+    gap: 4px;
+  }
+  .mhList [data-hw] b {
+    font-size: 10px;
+  }
+  .mhHead {
+    flex-wrap: wrap;
+  }
+  .mhBottom {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  }
+  #control .csGrid .csMap {
+    grid-column: auto;
+  }
+  .mhRow {
+    min-width: 420px;
+  }
+  .mhTools button {
+    width: 24px;
+  }
+  .mhBar {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 850px) {
+  .mhLayout {
+    grid-template-columns: minmax(0, 1fr) 302px;
+  }
+  .mhList [data-hw] b {
+    display: none;
+  }
+  .mhBottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mhHero .mhMetrics strong {
+    font-size: 12px;
+  }
+  #mhStage {
+    min-height: 242px;
+  }
+  #mhState {
+    font-size: 10px;
+  }
+}
+@media (max-width: 735px) {
+  #control .csGrid,
+  .mhLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mhLayout {
+    gap: 9px;
+  }
+  .mhHero {
+    grid-row: 1;
+  }
+  .mhList {
+    display: flex;
+    align-items: stretch;
+    gap: 7px;
+    padding: 8px;
+  }
+  #actList,
+  #sensList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .mhList [data-hw] {
+    flex: 1 0 22%;
+    min-width: 0;
+    font-size: 10px;
+    line-height: 1.17;
+    text-align: center;
+    padding: 3px;
+  }
+  .mhHead .mhSeg button {
+    padding-inline: 5px;
+    font-size: 10px;
+  }
+  #control #mhName {
+    font-size: 12px;
+  }
+  #mhStage {
+    min-height: 229px;
+  }
+  .mhBar {
+    gap: 4px;
+  }
+  .mhPin {
+    font-size: 9px;
+    padding: 4px;
+  }
+  .mhMetrics div {
+    padding-left: 7px;
+  }
+  .mhMetrics span {
+    font-size: 10px;
+  }
+  .mhTools button {
+    width: 23px;
+  }
+  .mhStep p {
+    font-size: 12px;
+  }
+  .mhStep > div span,
+  .mhStep > div b {
+    font-size: 13px;
+  }
+  .mhTitle {
+    font-size: 10px;
+  }
+  .mhGraph,
+  .mhAxles {
+    padding: 12px;
+  }
+  #control .csTop .csEnd {
+    margin: 0;
+    gap: 5px;
+  }
+  #control .csTop #csCap {
+    max-width: 85px;
+    font-size: 10px;
+  }
+  #control .csTop #csTest {
+    max-width: 113px;
+    font-size: 11px;
+  }
+  #control .csTransport {
+    position: static;
+  }
+  #control #frameChecks {
+    scroll-margin: 6px;
+  }
+  #control .csTime {
+    flex: 1 0 100%;
+    display: flex;
+    justify-content: space-between;
+  }
+  #control .csTransport .csBtn {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+  #control .csTransport #csCatch {
+    flex: 1;
+    min-width: 89px;
+    font-size: 11px;
+  }
+  #control #mhSlow {
+    padding-inline: 4px;
+  }
+  #mhGraphTitle {
+    font-size: 12px !important;
+  }
+}
+#mhProof {
+  overflow: auto;
+  margin-top: 12px;
+}
+#mhProof table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+#mhProof caption {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 0;
+  color: var(--cyan);
+}
+#mhProof th,
+#mhProof td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #283948;
+  white-space: nowrap;
+}
+#mhProof td:nth-child(2) {
+  white-space: normal;
+  min-width: 185px;
+  color: #a8bac9;
+}
+#mhProof thead {
+  background: #1a2937;
+  color: #b0c3d5;
+}
+#mhProof .pass {
+  color: var(--mint);
+}
+#mhProof .alert {
+  color: var(--gold);
+}
+#mhProof td:nth-child(n + 3),
+#mhProof th:nth-child(n + 3) {
+  text-align: right;
+}
+
+/* Frame inspector */
+#tfHardware,
+#tfFlow {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+#tfBar,
+#tfControls,
+.tfSwitch,
+.tfHeader,
+.tfLegend,
+.tfStageNav,
+#tfSteps button,
+#tfFlow h2,
+.tfGauge,
+.tfFacts > div,
+#tfCalc > div,
+#tfCompare > div > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#tfBar,
+#tfControls,
+.tfHeader {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#tfStatus,
+#tfHwMsg,
+#tfSequence {
+  font-size: 11px;
+  color: #9cb1c4;
+}
+#tfControls {
+  gap: 14px;
+}
+.tfSwitch {
+  border-radius: 9px;
+  background: #0b141e;
+  border: 1px solid var(--border);
+  padding: 3px;
+  gap: 2px;
+}
+.tfSwitch button,
+.tfHeader button {
+  border-radius: 6px;
+  font-size: 12px;
+  color: #a3b7ca;
+  font-weight: 590;
+  padding: 7px 11px;
+  gap: 6px;
+}
+.tfSwitch button svg,
+.tfHeader svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+.tfSwitch [aria-pressed='true'] {
+  color: #f5fbff;
+  background: #25394b;
+  box-shadow: inset 0 0 0 1px #385065;
+}
+.tfSwitch [data-board][aria-pressed='true'] {
+  color: var(--gold);
+  background: #332b1a;
+  box-shadow: inset 0 0 0 1px #67512b;
+}
+.tfSwitch button:hover,
+.tfHeader button:hover {
+  color: white;
+  background: #253747;
+}
+#tfSteps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+#tfSteps button {
+  border: 1px solid var(--border);
+  background: linear-gradient(115deg, #131f2b, #111923);
+  border-radius: 11px;
+  min-width: 0;
+  text-align: left;
+  padding: 11px 10px 11px 13px;
+  gap: 11px;
+  justify-content: flex-start;
+}
+#tfSteps button div {
+  min-width: 0;
+}
+#tfSteps button > svg {
+  margin-left: auto;
+  color: #567084;
+  flex-shrink: 0;
+  width: 15px !important;
+}
+#tfSteps button:hover {
+  border-color: #58758d;
+}
+#tfSteps button[aria-pressed='true'] {
+  border-color: #c18e37;
+  background: linear-gradient(110deg, #332a19, #211f1a);
+}
+#tfSteps i {
+  display: grid;
+  place-items: center;
+  border: 1px solid #254456;
+  background: #162f3d;
+  color: #68d7f2;
+  border-radius: 9px;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+#tfSteps button:last-child i {
+  background: #153831;
+  color: var(--mint);
+  border-color: #255649;
+}
+#tfSteps [aria-pressed='true'] i {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #1f211d;
+}
+#tfSteps span {
+  color: #92aabf;
+  font-size: 11px;
+  line-height: 17px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+#tfSteps strong {
+  display: block;
+  font-size: clamp(12px, 1vw, 16px);
+  font-weight: 650;
+  margin-top: 3px;
+  line-height: 20px;
+  white-space: nowrap;
+  letter-spacing: -0.26px;
+}
+#tfSteps [aria-pressed='true'] :is(strong, span) {
+  color: #ffd37e;
+}
+.tfBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.13fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.tfBody > .panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+.tfHeader {
+  padding: 12px 15px;
+  min-height: 51px;
+}
+.tfHeader button {
+  font-size: 11px;
+  padding: 5px 8px;
+}
+#tfCode,
+#tfOpen {
+  color: var(--cyan);
+  padding-right: 0;
+}
+#tfFlow h2 {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 630;
+}
+#tfFlow h2 svg {
+  color: var(--cyan);
+}
+#tfRig,
+#tfMap {
+  width: 100%;
+  display: block;
+  flex: 1 0 auto;
+  height: clamp(156px, 18vh, 213px);
+  border-block: 1px solid #243444;
+  background-color: #0c1720;
+  background-image:
+    linear-gradient(#87c7f109 1px, transparent 1px),
+    linear-gradient(90deg, #87c7f109 1px, transparent 1px),
+    radial-gradient(ellipse, #15273399, transparent);
+  background-size:
+    23px 23px,
+    23px 23px,
+    auto;
+}
+#tfMap {
+  height: clamp(188px, 22vh, 244px);
+}
+.tfLegend {
+  padding: 10px 15px;
+  font-size: 10.5px;
+  color: #acbed0;
+  gap: 12px;
+}
+.tfLegend span:before {
+  content: '';
+  display: inline-block;
+  background: var(--cyan);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+.tfLegend span:nth-child(2):before {
+  background: var(--mint);
+}
+#tfRed:before {
+  background: var(--red);
+}
+#tfAge {
+  font-size: 10.5px;
+  color: #90a9c2;
+  margin-left: auto;
+}
+.tfFacts {
+  padding: 11px 15px 14px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px 14px;
+  border-top: 1px solid #253545;
+}
+.tfFacts > div {
+  flex-direction: column;
+  align-items: start;
+  gap: 3px;
+}
+.tfFacts b {
+  font-size: 13px;
+  font-weight: 590;
+}
+.tfFacts span,
+#tfCalc span,
+.tfStageNav span,
+.tfGauge span,
+#tfCompare > div > span {
+  color: #9eb2c5;
+  font-size: 11.5px;
+}
+#control .tfWhy {
+  padding: 0 17px;
+  background: linear-gradient(150deg, #182531, #101924 75%);
+  border-color: #354856;
+}
+.tfWhy .tfHeader {
+  padding: 12px 0;
+  min-height: 45px;
+}
+#tfStageName {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  font-weight: 670;
+  color: var(--gold);
+}
+#tfTitle {
+  font-weight: 650;
+  letter-spacing: -0.6px;
+  font-size: clamp(19px, 1.65vw, 26px);
+  margin: 0 0 7px;
+}
+#tfReason {
+  font-size: clamp(12px, 0.94vw, 14px);
+  line-height: 1.5;
+  color: #c3d2df;
+  min-height: 3em;
+}
+#tfCalc {
+  margin: 10px 0;
+  display: grid;
+  flex: 1;
+}
+#tfCalc > div {
+  border-top: 1px solid #2a3a4a;
+  justify-content: space-between;
+  min-height: 28px;
+  padding: 5px 0;
+}
+#tfCalc b {
+  text-align: right;
+  font-size: clamp(11.5px, 0.93vw, 14px);
+  font-weight: 560;
+  letter-spacing: -0.16px;
+}
+#tfCalc > div:last-child b {
+  color: var(--gold);
+  font-weight: 650;
+}
+.tfStageNav {
+  padding: 8px 0 13px;
+  gap: 10px;
+}
+#tfPrevious svg {
+  transform: rotate(180deg);
+}
+#tfNext {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--gold);
+  gap: 8px;
+}
+#tfMeters {
+  padding: 11px 15px;
+  display: grid;
+  gap: 9px;
+}
+.tfGauge span {
+  width: 54px;
+}
+.tfGauge b {
+  font-size: 12px;
+  text-align: right;
+  width: 72px;
+  font-weight: 620;
+}
+.tfGauge div {
+  flex: 1;
+  height: 6px;
+  position: relative;
+  background: #283948;
+  border-radius: 6px;
+}
+.tfGauge i {
+  position: absolute;
+  height: 6px;
+  top: 0;
+  border-radius: 6px;
+}
+.tfSplit:before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  height: 12px;
+  top: -3px;
+  background: #6e8696;
+  width: 1px;
+}
+.tfLoop {
+  padding: 0 15px 13px;
+}
+.tfLoop .tfHeader {
+  padding: 10px 0;
+  gap: 13px;
+  justify-content: flex-start;
+}
+.tfLoop #tfVerdict {
+  font-size: 11.5px;
+  color: var(--mint);
+  margin-left: auto;
+  font-weight: 550;
+}
+.tfLoop #tfVerdict.failed {
+  color: var(--red);
+}
+.tfLoop #tfVerdict.initial {
+  color: var(--muted);
+}
+#tfVerify {
+  color: var(--cyan);
+  min-height: 29px;
+  padding: 5px 9px;
+  gap: 7px;
+}
+#tfCompare {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #0c1620;
+}
+#tfCompare > div {
+  padding: 9px 14px;
+  min-width: 0;
+}
+#tfCompare > div + div {
+  border-left: 1px solid var(--border);
+}
+#tfCompare > div > div {
+  margin-top: 4px;
+  justify-content: space-between;
+}
+#tfCompare b,
+#tfCompare strong {
+  font-size: clamp(11.5px, 0.95vw, 15px);
+  color: #d1deea;
+  font-weight: 560;
+}
+#tfCompare small {
+  color: #557993;
+}
+#tfCompare strong {
+  color: var(--mint);
+}
+@media (max-width: 1230px) {
+  #tfSteps button {
+    padding: 10px 7px;
+    gap: 7px;
+  }
+  #tfSteps strong {
+    font-size: 12px;
+  }
+  #tfSteps i {
+    width: 28px;
+    height: 28px;
+  }
+  #tfSteps button > svg {
+    display: none;
+  }
+  .tfBody {
+    gap: 9px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr) minmax(0, 1fr);
+  }
+  #tfCompare > div {
+    padding: 8px;
+  }
+  #tfCompare > div > div {
+    gap: 3px;
+  }
+  #tfSequence {
+    flex: 1;
+  }
+  #control .tfWhy {
+    padding: 0 12px;
+  }
+  .tfLegend {
+    gap: 7px;
+    padding: 10px;
+  }
+  .tfHeader {
+    padding: 10px;
+  }
+}
+@media (max-width: 1020px) {
+  #tfStatus,
+  #tfSteps i {
+    display: none;
+  }
+  #tfSteps button {
+    justify-content: center;
+  }
+  #tfSteps strong {
+    white-space: normal;
+  }
+  .tfBody {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .tfWhy {
+    grid-column: 1/-1;
+    grid-row: 1;
+  }
+  #tfReason {
+    min-height: auto;
+  }
+  #tfCompare {
+    grid-template-columns: 1fr;
+  }
+  #tfCompare > div {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  #tfCompare > div + div {
+    border-left: none;
+    border-top: 1px solid #253544;
+  }
+  #tfCompare > div > span {
+    width: 86px;
+  }
+  #tfCompare > div > div {
+    flex: 1;
+    margin-top: 0;
+    max-width: 490px;
+  }
+  .tfLoop .tfHeader {
+    gap: 8px;
+  }
+  #tfSequence {
+    order: 4;
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 720px) {
+  #tfSteps {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+  }
+  #tfSteps button {
+    grid-column: span 2;
+    padding: 7px 1px;
+    text-align: center;
+  }
+  #tfSteps button:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  #tfSteps span {
+    font-size: 10px;
+    white-space: normal;
+  }
+  #tfSteps strong {
+    font-size: 10.5px;
+    line-height: 15px;
+  }
+  #tfBar,
+  #tfFlow,
+  #tfHardware {
+    width: 100%;
+  }
+  .tfBody {
+    display: flex;
+    flex-direction: column;
+  }
+  .tfWhy {
+    order: -1;
+  }
+  .tfLoop {
+    padding: 0 10px 10px;
+  }
+  .tfLoop #tfVerdict {
+    margin: 0;
+    order: 5;
+  }
+  #tfBar .tfSwitch {
+    flex: 1;
+    justify-content: space-between;
+  }
+  #tfControls {
+    width: 100%;
+  }
+  #tfBar button {
+    flex: auto;
+    padding: 8px 5px;
+    font-size: 11px;
+  }
+  #tfCompare > div {
+    display: block;
+  }
+  #tfCompare > div > div {
+    margin-top: 5px;
+  }
+  #tfCompare b,
+  #tfCompare strong {
+    font-size: 11px;
+  }
+  #tfVerify {
+    margin-left: auto;
+  }
+  #tfCalc span {
+    font-size: 11px;
+  }
+  #tfField {
+    min-width: 0;
+  }
+  #tfHwMsg {
+    display: none;
+  }
+}

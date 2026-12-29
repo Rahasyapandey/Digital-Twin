@@ -70,6 +70,7 @@ export function createSimulation(mode, roadAt, autoRoute = true) {
       previousHeading = truck.pose.a;
     if (truck.t > 3600 && rows.length > 36000) rows.splice(0, 1000);
 
+    truck.hoist = null;
     applyJunction(truck);
     // 1. Obtain a fresh perception result at each sensor sample.
     if (!truck.nextScan || truck.t >= truck.nextScan) {
@@ -96,6 +97,7 @@ export function createSimulation(mode, roadAt, autoRoute = true) {
     }
 
     // 3. Measure the resulting motion, then persist the current CSV sample.
+    truck.pumpTurns = (truck.pumpTurns || 0) + ((truck.hoist?.rpm || 0) * dt) / 60;
     truck.odo = (truck.odo || 0) + truck.control.actuation.distance;
     updateMotion(truck, previousSpeed, previousHeading, dt);
     if (truck.t >= truck.timeSample || truck.state === 'complete') {

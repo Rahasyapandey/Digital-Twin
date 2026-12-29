@@ -6,12 +6,15 @@
 
 ## What to show in the review
 
-Open **Control system**. The truck selector, destination and release controls refer to the same trucks as Dashboard. A speed cap changes the maximum requested speed for that truck. Set **Truck limit** to remove the cap. When paused, changes take effect on **Next frame**. In the truck diagram, dashed gold wheels show requested steering. Cyan wheels show applied steering. The blue dot on the route is the lookahead point.
+Open **Control system**. The truck selector, destination and release controls refer to the same trucks as Dashboard. A speed cap changes the maximum requested speed for that truck. Set **Truck limit** to remove the cap. When paused, changes take effect on **Next frame**. Open **3D hardware** and select **Steering motor**. The dashed gold curve shows requested steering and the cyan curve shows the applied angle. The 3D front wheels follow the applied angle. The blue dot on the route is the lookahead point.
 
-Choose a **Test drive** to start a separate instance of the same vehicle model and controller. The original fleet pauses with its assignments intact. Each test begins at the front workshop slot after one control step. It skips the normal departure queue. **Return to fleet** or switch tabs to leave the test. The test is local to the Control system page.
+Choose a **Test drive** to start a separate instance of the same vehicle model and controller. The original fleet pauses with its assignments intact. Each test uses the selected profile and begins paused after one control step. The road tests start at the workshop, the steering test on a bend and the loading and dump tests at their respective stations. Each skips the normal departure queue. **Return to fleet** or switch tabs to leave the test. The test is local to the Control system page.
 
 | Test | What to click | What to observe |
 | --- | --- | --- |
+| Steering on bend | Next frame, then Run until → Right | Compare the target, servo movement and measured wheel angle. |
+| Loading cycle | Run until → Loading, then Play | The excavator transfers two bucket loads. |
+| Dump cycle | Run until → Bed raised, then Run until → Hoist lowering | Pressure supply stops, the return opens, and the cylinders retract. |
 | Clear roads | Select Route under Frame checks | The direct road is shorter by 7.73 m. The target is a named map point. |
 | Rock ahead | Run until → Brake, then Perception | The virtual sensors detect the rock and the speed target drops to zero. |
 | Same test | Next frame, then Feedback | The previous output speed becomes the encoder reading. |
@@ -70,9 +73,45 @@ The included `examples/junction-frames.csv` uses an isolated truck and a wall-fr
 
 During frame 253, a deceleration of 3.1 m/s² reduces the speed by 3.1 × 3.6 / 60 = 0.186 km/h. At the new speed the model moves 18.534 / 3.6 / 60 ≈ 0.0858 m.
 
+## Read the decision flow
+
+**Decision flow** uses exactly one recorded simulation step at a time. It opens at the decision. Selecting a numbered stage pauses the simulation. **Next step** changes the explanation for that frame. **Next frame** moves through recorded history or executes the next control step at the live edge. **Check next input** does the same and opens Feedback. It never fills in future values. The latest output is compared with the next measurement only after that measurement exists.
+
+The local view faces along the truck heading. It projects the stored world coordinates of the LiDAR and radar samples into the selected frame. A beam reaching its maximum range has no hit marker. A red point is a forward candidate. Scan age is measured in simulation time. The display uses a schematic truck marker, a centreline and a scale bar. The spot labelled Target is the actual preview point. The drawing does not supply a new position to the controller.
+
+### Steering calculation
+
+1. The virtual GPS provides an ideal fix. The local map uses east and south as positive axes. The IMU supplies yaw. The encoder measures wheel angular rate. Multiplying by radius gives speed. An ideal position sensor reads the steering motor shaft. These inputs come from simulated vehicle state.
+2. The route comes from the mapped road graph. Look ahead by 3.20 m plus 0.14 s times speed in m/s along this route. Use the straight-line distance d to the resulting point in the steering calculation. During a station hold there is no pursued point.
+3. Compute the compass bearing of the target. Wrap bearing minus heading into ±180°. Positive indicates a point to the right, negative to the left. Pure pursuit requests atan2(2 × 3.80 × sin(error), d), limited to ±0.86 radians. The label Straight includes corrections below 0.035 radians in magnitude. The requested angle remains in the control loop even when the label is Straight.
+4. The equivalent servo target is 16 times the requested wheel angle. Divide shaft error by 0.10 s and clip it to ±38.4 rad/s. Integrate the shaft rate over 1/60 s. The shaft position divided by 16 sets the wheels. Rack travel is shaft angle times an illustrative 23 mm pinion radius. A negative motor rate can unwind a positive angle.
+5. The bicycle model changes heading by travel times tan(applied angle) divided by 3.80 m. It advances the truck using the midpoint heading. The next GPS, IMU and wheel measurements come from this updated state.
+
+The controller reads no simulated noise from the auxiliary engine, tyre or temperature channels. Those indicators remain illustrative. Wheel angular speed is ideal in this model. The integer pulse count is reported separately. The steering mechanism and paired rear motors are simplified equivalents. The actuator diagrams are schematics. The calculations are not field calibration.
+
+### Reproduce the evidence
+
+Run `node tools/examples.mjs`. The file `examples/steering-frames.csv` contains 500 consecutive frames on an existing bend. The file `examples/junction-frames.csv` covers rock detection and braking. The example runs use a wall-free sensor mask. The browser also samples the rendered mine boundaries. Inspect the bearing, error, raw and limited requests, servo position, rack travel, yaw increment and next encoder speed. The **Frame CSV** button saves the history of the truck selected in the browser.
+
 ## Read the hardware signals
 
-Choose a component at **Hardware signals**. Each selection shows the same captured frame as the map and validation checks. Try **Brake** on frame 253, **Wheel encoder** on frame 254, then **Steering motor** and **Chassis** during a turn. During unloading, **Dump bed** shows the scripted hoist and payload response. These are software models. There is no live vehicle bus.
+The **Exterior** and **Cutaway** views use the same frame as the route map, chart, four-step component explanation and checks. Drag the truck to orbit. The camera toolbar switches labels, side and rear views, zoom and reset. Click a physical part or select it from **Actuators** or **Sensors**. Select a wheel in the table to inspect that wheel. The last 600 controller frames are available for review. The graph shows the latest four seconds up to the chosen frame. Back and Next move through saved history. At the latest frame, Next executes one new step.
+
+### What the software drives
+
+| Hardware model | What happens in one step |
+| --- | --- |
+| Steering servo | Pure pursuit requests the angle. The servo moves one sixth of the remaining error per step, limited to 2.4 rad/s. Both front wheels use that result. |
+| Rear motors | Two identical ideal motors share demand. Force is twice the torque per motor times the 18 to 1 reduction divided by wheel radius. A brake command or raised bed inhibits propulsion. |
+| Service brakes | Each percentage point of brake demand requests 1.2 bar. Torque is shared across four or six wheels. A stationary truck can show brake pressure without moving. |
+| Encoder | Distance divided by tyre circumference gives rotations. The count is rounded down to whole pulses at 2,048 per revolution. The speed controller uses ideal wheel speed. All wheels share speed in this no-slip model. |
+| Pump and directional valve | Only the stopped truck at the dump point may lift. A timed angle request becomes a target stroke. The controller converts stroke error into flow with a limit of 4,320 L/min. Pump rotation follows delivered supply at 1.8 L/rev. Gravity return leaves the pump stationary. |
+| Paired lift cylinders | The shared oil volume divided by twice the effective piston area of 0.012 m² gives each stroke increment. Linkage geometry determines the bed angle. The three visible moving stages share that travel equally. The descent must finish before departure. |
+| Auxiliary engine and payload | RPM, fuel consumption and engine torque are synthetic indicators. The station model schedules bucket loading and discharge. The changing load contributes to gross mass. |
+
+The model sizes motor and brake torque to reproduce the existing acceleration limits for each mass. It omits electrical transients, oil compressibility, load-dependent pressure dynamics, slip and grade. The two rear motors and both cylinders are symmetric. The dashboard shows per-unit values derived from shared commands. These are illustrative software models with no physical vehicle bus.
+
+Select the green check count or **Frame checks → Actuators**. The table shows one calculation per group with expected and recorded values. Group status also checks the associated interlocks and unit conversions. **View code and frame data** opens the relevant source and signal packet. The **Frame CSV** includes mass, motor torque, shaft speed, tractive force, brake pressure and torque, encoder count, steering increment, pump speed, valve opening, flow, ram travel and bed angle request.
 
 ## How a single step works
 
@@ -84,7 +123,7 @@ Select any **Frame check** and expand **View source code and frame data** to see
 | Perception | Compare rays with expected wall returns. Test candidate overlap with the selected route and check the stop threshold. Rear readings are for monitoring. | perception/detection.js, perception/perceive.js |
 | Route | Compare permitted directed connections. Each parking destination has a defined pull-off. | planning/shortest-path.js, planning/junction.js, planning/detours.js, planning/destination.js |
 | Controller | Pure pursuit computes steering. Choose the lowest speed bound from route, curve, arrival and traffic. A hold, blocked road or detected hazard overrides the target to zero. | control/guidance.js, control/drive.js |
-| Actuators | Apply rate-limited steering. Convert throttle and brake percentages into acceleration and deceleration with brake priority. | control/actuators.js |
+| Actuators | Apply rate-limited steering. Convert throttle and brake percentages into acceleration and deceleration with brake priority. | control/actuators.js, control/mechanisms.js, control/stations.js |
 | Motion | Integrate speed, yaw and position using a simplified bicycle model. Project onto the path to find progress. Stop at a station or bay boundary. | control/guidance.js, sensors/motion.js |
 | Feedback | Compare the last measured state to the current input. The new state supplies the next step. | engine/frames.js, engine/fleet.js |
 

@@ -32,7 +32,14 @@ export function software(canvas) {
       if (!attr) return;
       const vert = attr.array,
         colors = geo.attributes.color?.array;
-      const def = obj.material.color?.clone().convertLinearToSRGB() || new T.Color(0.25, 0.28, 0.3);
+      const def =
+        obj.material.color
+          ?.clone()
+          .add(obj.material.emissive || new T.Color(0, 0, 0))
+          .convertLinearToSRGB() || new T.Color(0.25, 0.28, 0.3);
+      def.r = Math.min(1, def.r);
+      def.g = Math.min(1, def.g);
+      def.b = Math.min(1, def.b);
       const en = mvp.multiplyMatrices(vp, obj.matrixWorld).elements;
       normal.getNormalMatrix(obj.matrixWorld);
       for (let i = 0; i < Math.min(geo.drawRange.count, geo.index?.count || attr.count); i += 3) {

@@ -1,3 +1,4 @@
+import { maxBed, designs } from '../control/mechanisms.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -103,7 +104,7 @@ export function vehicle(profile) {
   function spot(id, x, y, z, side = 0) {
     spots.push({ id, pos: V(x, y, z), owner: parent, side });
   }
-  const R = rigid ? 0.95 : art ? 0.81 : 0.76;
+  const R = designs[profile.kind].radius;
   const axle = art
     ? [
         [-2.6, 'f'],
@@ -295,7 +296,7 @@ export function vehicle(profile) {
   const len = art ? 4.46 : 4.98,
     depth = low ? 0.94 : art ? 1.32 : 1.48,
     wide = low ? 1.85 : art ? 1.65 : 1.95;
-  bed.position.set(3.36, low ? 1.79 : art ? 1.97 : 2.12, 0);
+  bed.position.set(3.36, designs[profile.kind].pivot, 0);
   root.add(bed);
   parent = bed;
   part = 'bed';
@@ -358,7 +359,7 @@ export function vehicle(profile) {
   batch(bed);
   batch(coal);
   function update(t) {
-    bed.rotation.z = -t.bed * 0.82;
+    bed.rotation.z = -t.bed * maxBed;
     coal.visible = t.cargo > 0.01;
     coal.scale.y = t.cargo * depth * 0.88;
     for (const [id, w] of Object.entries(wheels)) {
@@ -366,5 +367,5 @@ export function vehicle(profile) {
     }
   }
   root.updateMatrixWorld(true);
-  return { root, update, spots, wheels };
+  return { root, update, spots, wheels, bed, coal };
 }

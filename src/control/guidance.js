@@ -1,3 +1,5 @@
+import { readChassis } from '../sensors/chassis.js';
+import { steeringRatio } from './mechanisms.js';
 import { applyActuators } from './actuators.js';
 import { gpsFix, toLocal } from '../sensors/gps.js';
 import { angle, clamp } from '../shared/math.js';
@@ -12,15 +14,17 @@ const compass = (a) => (((a * deg + 90) % 360) + 360) % 360;
 export function observe(t) {
   const gps = gpsFix(t.pose);
   const { x, y } = toLocal(gps);
-  const a = t.pose.a;
+  const chassis = readChassis(t);
+  const a = chassis.yaw;
   return {
     x,
     y,
     gps,
     yaw: a,
     heading: compass(a),
-    speed: t.v,
-    steer: t.steer || 0,
+    chassis,
+    speed: chassis.wheelRate * (10 * chassis.radius),
+    steer: chassis.motorAngle / steeringRatio,
     gap: t.gap ?? Infinity,
     obstacle: t.block,
     noRoute: !!t.noRoute,
@@ -42,11 +46,14 @@ export function ahead(t, distance) {
 export function command(t, obs, dt, remaining, atStation = false) {
   const parking = t.route[0]?.bay && !t.leaving;
   const holding = !!(atStation || t.parked || t.staged);
-  const goal = holding ? obs : ahead(t, 32 + obs.speed * 0.14);
+  const preview = holding ? 0 : 32 + obs.speed * 0.14;
+  const goal = holding ? obs : ahead(t, preview);
   const dx = goal.x - obs.x,
     dy = goal.y - obs.y;
   const error = holding ? 0 : angle(Math.atan2(dy, dx) - obs.yaw);
-  const steer = clamp(Math.atan2(2 * axle * Math.sin(error), Math.hypot(dx, dy)), -0.86, 0.86);
+  const lookahead = Math.hypot(dx, dy);
+  const rawSteer = holding ? 0 : Math.atan2(2 * axle * Math.sin(error), lookahead);
+  const steer = clamp(rawSteer, -0.86, 0.86);
   const curveLimit = Math.sqrt((18 * axle) / Math.max(0.001, Math.abs(Math.tan(steer))));
   const trafficLimit = Math.sqrt(2 * 20 * Math.max(0, obs.gap - 108));
   const arrival = Math.sqrt(2 * 20 * Math.max(0, remaining));
@@ -60,7 +67,8 @@ export function command(t, obs, dt, remaining, atStation = false) {
       : obs.obstacle
         ? 'Obstacle'
         : Object.keys(limits).find((k) => limits[k] === target);
-  const effort = clamp((target - obs.speed) / dt, -31, 19);
+  const effort =
+    Math.abs(target - obs.speed) < 1e-11 ? 0 : clamp((target - obs.speed) / dt, -31, 19);
   const turn = Math.abs(steer) < 0.035 ? 'Straight' : steer < 0 ? 'Left' : 'Right';
   let reason,
     action = turn;
@@ -107,7 +115,11 @@ export function command(t, obs, dt, remaining, atStation = false) {
     holding,
     dt,
     axle,
-    lookahead: Math.hypot(dx, dy),
+    preview,
+    dx,
+    dy,
+    rawSteer,
+    lookahead,
     error: error * deg,
     bearing: compass(obs.yaw + error),
     target,
@@ -126,6 +138,7 @@ export function command(t, obs, dt, remaining, atStation = false) {
 export function move(t, c, dt) {
   const { distance } = applyActuators(t, c, dt);
   const delta = (distance * Math.tan(t.steer)) / axle;
+  c.deltaYaw = delta;
   const p = t.pose;
   p.x += distance * Math.cos(p.a + delta / 2);
   p.y += distance * Math.sin(p.a + delta / 2);

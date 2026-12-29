@@ -1,3 +1,4 @@
+import { powertrain, steeringRatio, pinionRadius } from './mechanisms.js';
 import { clamp } from '../shared/math.js';
 
 // Simulated command interface. Wheel angles are radians and speed is dm/s.
@@ -5,19 +6,37 @@ import { clamp } from '../shared/math.js';
 export function applyActuators(t, c, dt) {
   const throttle = clamp(c.throttle, 0, 100);
   const brake = clamp(c.brake, 0, 100);
-  const drive = brake > 0 ? 0 : (19 * throttle) / 100;
-  const braking = (31 * brake) / 100;
+  const forces = powertrain(t, throttle, brake);
+  const { drive, braking } = forces;
   const steer = clamp(c.steer, -0.86, 0.86);
-  const change = clamp(((steer - t.steer) * dt) / 0.1, -2.4 * dt, 2.4 * dt);
+  // Motor position feedback and a rate-limited first-order servo.
+  const shaftBefore = c.obs?.chassis?.motorAngle ?? t.steer * steeringRatio;
+  const shaftTarget = steer * steeringRatio;
+  const shaftRate = clamp(
+    (shaftTarget - shaftBefore) / 0.1,
+    -2.4 * steeringRatio,
+    2.4 * steeringRatio,
+  );
+  const shaftAfter = shaftBefore + shaftRate * dt;
+  const rack = shaftAfter * pinionRadius;
   const initial = t.v;
-  t.steer += change;
+  const change = (shaftRate * dt) / steeringRatio;
+  t.steer = shaftAfter / steeringRatio;
   t.v = Math.max(0, initial + (drive - braking) * dt);
   if (t.v < 1e-10) t.v = 0;
   c.actuation = {
     throttle,
     brake,
-    drive,
-    braking,
+    ...forces,
+    servo: {
+      shaftBefore,
+      shaftTarget,
+      shaftAfter,
+      shaftRate,
+      rack,
+      ratio: steeringRatio,
+      pinionRadius,
+    },
     change,
     steer: t.steer,
     speed: t.v,

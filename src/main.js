@@ -1,3 +1,6 @@
+import { bindFlow, resetFlow } from './ui/flow.js';
+import { bindHardware, pickComponent } from './ui/hardware.js';
+import { startLab } from './engine/lab.js';
 import { drawShift, installShift, task } from './ui/shift.js';
 import { installPage, drawPage, reachedTrigger, saveFrames } from './ui/control-page.js';
 import { installRoadEditor } from './ui/road-editor.js';
@@ -15,7 +18,6 @@ import {
   destinationIssue,
   requestStop,
   status,
-  toggleSite,
   csv,
 } from './engine/fleet.js';
 import { wheels, locations, clock, format } from './engine/catalog.js';
@@ -213,6 +215,22 @@ function setup() {
     [...new Set(a.channels.map((c) => c.group))].map((g) => option(g, g)).join('');
   $('num').textContent = fleet.assets.reduce((n, b) => n + b.channels.length, 0);
   installShift(() => fleet, select, drawAll);
+  const viewCode = (key) => {
+    proof = key;
+    $('csSource').open = true;
+    inspectFrame();
+    $('frameChecks').scrollIntoView({ block: 'start' });
+  };
+  bindHardware(viewCode);
+  bindFlow({
+    pauseFrame: () => {
+      $('csCatch').value = '';
+      pause(true);
+    },
+    refresh: inspectFrame,
+    viewCode,
+    next: () => $('csNext').click(),
+  });
   select(0);
   view('mine');
   $('boot').remove();
@@ -238,6 +256,7 @@ function switchTab(id) {
   $('csCatch').value = '';
   const control = id === 'control';
   if (control) {
+    resetFlow();
     $('csSlot').append($('dispatch'));
   } else {
     dispatchHome.append($('dispatch'));
@@ -247,6 +266,7 @@ function switchTab(id) {
   document.querySelector('main').hidden = control;
   $('control').hidden = !control;
   tab = id;
+  if (id === 'control') window.scrollTo(0, 0);
   document.querySelector('main').classList.toggle('dashboard', id === 'twin');
   all('.page').forEach((p) => (p.hidden = p.id !== id));
   all('nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
@@ -678,10 +698,6 @@ document.addEventListener('click', (e) => {
   const d = el.dataset;
   if (d.truck !== undefined) select(Number(d.truck));
   if (d.tab) switchTab(d.tab);
-  if (d.part !== undefined) {
-    for (const btn of all('[data-part]')) btn.setAttribute('aria-pressed', String(btn === el));
-    inspectFrame();
-  }
   if (d.proof) {
     proof = d.proof;
     inspectFrame();
@@ -724,7 +740,8 @@ function pause(value) {
 }
 $('pause').onclick = () => pause(!paused);
 $('rate').onclick = () => {
-  rate = rate === 16 ? 1 : rate * 2;
+  rate = rate === 16 || rate < 1 ? 1 : rate * 2;
+  $('mhSlow').setAttribute('aria-pressed', 'false');
   $('rate').textContent = rate + '×';
 };
 $('restart').onclick = () => $('confirm').showModal();
@@ -765,18 +782,11 @@ window.onresize = resize;
 // advance(), sensor models, route graph and vehicle actuator path.
 function startTest(scenario) {
   if (!scenario) return;
+  resetFlow();
   if (!savedFleet) savedFleet = { fleet, index, paused, rate, inputTick };
-  fleet = newFleet(roadAt, true);
+  fleet = startLab(roadAt, savedFleet.fleet.assets[savedFleet.index].p, scenario);
   index = 0;
   a = fleet.assets[0];
-  const closures = {
-    open: [],
-    rock: ['main'],
-    bay: ['main', 'bypass'],
-    none: ['main', 'bypass', 'southBay'],
-    tour: ['main', 'bypass', 'east', 'north', 'west'],
-  };
-  for (const id of closures[scenario]) toggleSite(fleet, id);
   inputTick = -1;
   reviewIndex = null;
   proof = 'route';
@@ -784,17 +794,23 @@ function startTest(scenario) {
   $('csTest').value = '';
   rate = 1;
   $('rate').textContent = '1×';
-  advance(fleet);
+  $('mhSlow').setAttribute('aria-pressed', 'false');
   pause(true);
+  pickComponent(
+    { tip: 'lift', load: 'payload', bend: 'steer', rock: 'brake', open: 'drive' }[scenario] ||
+      'perception',
+  );
 }
 function leaveTest() {
   if (!savedFleet) return;
+  resetFlow();
   const original = savedFleet;
   savedFleet = null;
   fleet = original.fleet;
   index = original.index;
   a = fleet.assets[index];
   rate = original.rate;
+  $('mhSlow').setAttribute('aria-pressed', String(rate === 0.1));
   $('rate').textContent = rate + '×';
   inputTick = original.inputTick;
   reviewIndex = null;
@@ -812,6 +828,11 @@ $('csTruck').onchange = (e) => {
 };
 $('csTest').onchange = (e) => startTest(e.target.value);
 $('csExit').onclick = leaveTest;
+$('mhSlow').onclick = () => {
+  rate = rate === 0.1 ? 1 : 0.1;
+  $('rate').textContent = rate + '×';
+  $('mhSlow').setAttribute('aria-pressed', String(rate === 0.1));
+};
 $('csPlay').onclick = () => pause(!paused);
 $('csBack').onclick = () => seek((reviewIndex ?? a.frames.length - 1) - 1);
 $('csNext').onclick = () => {
@@ -825,7 +846,24 @@ $('csNext').onclick = () => {
 $('csSeek').oninput = (e) => seek(Number(e.target.value));
 $('csNow').onclick = () => seek(a.frames.length - 1);
 $('csCatch').onchange = () => {
-  if ($('csCatch').value) pause(false);
+  const trigger = $('csCatch').value;
+  const part = {
+    Left: 'steer',
+    Right: 'steer',
+    Brake: 'brake',
+    Accelerate: 'drive',
+    Loading: 'payload',
+    Unloading: 'bed',
+    'Bed raised': 'bed',
+    'Bed down': 'bed',
+    'Hoist rising': 'lift',
+    'Hoist lowering': 'valve',
+  }[trigger];
+  if (part) pickComponent(part);
+  if (trigger) {
+    resetFlow(trigger);
+    pause(false);
+  }
 };
 $('csCap').onchange = (e) => {
   setSpeedCap(a, e.target.value ? Number(e.target.value) : null);

@@ -1,3 +1,5 @@
+import { flowMarkup, drawFlow } from './flow.js';
+import { hardwareMarkup, drawHardware, hardwareProof } from './hardware.js';
 import { sites } from '../world/obstacles.js';
 import { sourceFor, signalsFor } from './frame-source.js';
 import { icon } from './icons.js';
@@ -23,7 +25,7 @@ const details = [
   ['perception', 'Perception', 'perception/detection.js · perception/perceive.js'],
   ['route', 'Route', 'planning/shortest-path.js · planning/detours.js'],
   ['control', 'Controller', 'control/guidance.js'],
-  ['actuator', 'Actuators', 'control/actuators.js'],
+  ['actuator', 'Actuators', 'control/actuators.js · control/mechanisms.js'],
   ['motion', 'Movement', 'control/guidance.js · sensors/motion.js'],
   ['feedback', 'Feedback', 'simulation/workflow.js · engine/frames.js'],
 ];
@@ -36,8 +38,9 @@ export function installPage() {
     <span id="labBadge" hidden>Test truck · fleet paused</span>
     <div id="csSlot"></div>
     <div class="csEnd">
+    <select aria-label="Speed cap" id="csCap" title="Maximum requested speed for this truck"><option value="">Truck limit</option><option value="4">Cap · 4 km/h</option><option value="8">Cap · 8 km/h</option><option value="12">Cap · 12 km/h</option></select>
     <select id="csTest" aria-label="Test drive" title="Pause the fleet and start a separate test truck.">
-      <option value="">Test drive…</option><option value="open">Clear roads</option>
+      <option value="">Test drive…</option><option value="bend">Steering on bend</option><option value="tip">Dump cycle</option><option value="load">Loading cycle</option><option value="open">Clear roads</option>
       <option value="rock">Rock ahead</option><option value="bay">Bay detour</option>
       <option value="tour">Four bay detours</option><option value="none">No open route</option>
     </select>
@@ -49,15 +52,18 @@ export function installPage() {
     <button class="csBtn playCtrl" id="csPlay">Pause</button>
     <button class="csBtn" id="csBack" aria-label="Previous frame" title="Review the previous captured frame">${icon('next')}</button>
     <button class="csBtn csAccent" id="csNext" title="Step forward 1/60 of a second">${icon('go')}Next frame</button>
+    <button class="csBtn" id="mhSlow" aria-pressed="false" title="Play at one tenth of normal speed">0.1×</button>
     <div class="csTime"><strong id="csFrame"></strong><span id="csTime"></span></div>
     <input type="range" id="csSeek" min="0" max="599" value="599" aria-label="Review captured frames">
     <button class="csBtn" id="csNow" title="Return to the latest controller frame">Latest</button>
     <select id="csCatch" aria-label="Run until a decision">
-      <option value="">Run until…</option>${['Left', 'Right', 'Straight', 'Brake', 'Stop', 'Slow', 'Reroute', 'Bay entry', 'Loading', 'Unloading', 'Workshop return', 'No route', 'Arrival', 'Check failed'].map((x) => '<option>' + x + '</option>').join('')}
+      <option value="">Run until…</option>${['Left', 'Right', 'Straight', 'Accelerate', 'Brake', 'Stop', 'Slow', 'Reroute', 'Bay entry', 'Loading', 'Unloading', 'Hoist rising', 'Bed raised', 'Hoist lowering', 'Bed down', 'Workshop return', 'No route', 'Arrival', 'Check failed'].map((x) => '<option>' + x + '</option>').join('')}
     </select>
   </section>
   <div class="csHistory" id="csNote" hidden></div>
-  <div class="csGrid">
+  ${flowMarkup()}
+  <div id="tfHardware" hidden>${hardwareMarkup()}</div>
+  <div class="csGrid" id="csNavigation">
     <section class="panel csMap">
       <div class="csHead"><h2>${icon('map')}Planned path</h2><span id="csGoal"></span></div>
       <canvas id="csMap" aria-label="Mapped spiral ramps, truck, selected road, direction and lookahead point"></canvas>
@@ -70,80 +76,18 @@ export function installPage() {
       <p id="csChoice"></p>
       <div class="roadBottom"><span id="csStones"></span><button class="csBtn" id="csRock"></button></div>
     </section>
-    <section class="panel csHardware">
-      <div class="csHead"><h2>${icon('truck')}Virtual actuators</h2><select aria-label="Speed cap" id="csCap" title="Maximum requested speed for this truck"><option value="">Truck limit</option><option value="4">Cap · 4 km/h</option><option value="8">Cap · 8 km/h</option><option value="12">Cap · 12 km/h</option></select></div>
-      <div class="csHardwareBody">
-        <svg class="csAxle" viewBox="0 0 126 168" role="img" aria-label="Top view of truck. Dashed gold front wheels show requested steering and cyan wheels show actual steering.">
-          <defs><linearGradient id="cab" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#6991aa"/><stop offset="1" stop-color="#274255"/></linearGradient></defs>
-          <path fill="none" stroke="#496175" stroke-dasharray="4 5" d="M63 0V167"/>
-          <path d="M59 10l4-6 4 6" stroke="#b2c7d7" fill="none"/>
-          <g stroke="#557287" fill="#142534"><path d="M33 22h60v130H33z"/><path d="M20 41H106M20 130H106" stroke-width="6"/>
-          <path d="M38 18h50l7 10v32H31V28Z" fill="url(#cab)"/>
-          <path d="M37 23h52l-4 11H41Z" fill="#102131"/><path d="M34 37h58v17H34Z" fill="#1e3649"/>
-          <path d="M29 61H97l-4 91H33Z" fill="#243b4d" stroke-width="2"/>
-          <path d="M35 67H91l-4 78H39Z" fill="#11202e"/>
-          <path d="M39 79H88M39 93H88M39 107H88M39 121H88M39 135H88"/>
-          <path d="M26 64h74" stroke="#7192a7" stroke-width="3"/></g>
-          ${[19, 107]
-            .map(
-              (
-                x,
-                i,
-              ) => `<rect x="${x - 8}" y="110" width="16" height="39" rx="4" fill="#0a1219" stroke="#668297" stroke-width="2"/>
-            <rect id="wheel${i}" x="${x - 8}" y="22" width="16" height="38" rx="4" fill="#143d49" stroke="#5bd7f7" stroke-width="2"/>
-            <rect id="wheelCmd${i}" x="${x - 10}" y="20" width="20" height="42" rx="4" fill="none" stroke="#ffbf37" stroke-dasharray="4 3" stroke-width="1.5"/>
-            <rect class="csLamp" x="${i ? 79 : 33}" y="150" width="14" height="4" rx="2" fill="#ff7162"/>`,
-            )
-            .join('')}
-        </svg>
-        <div class="csDemand">
-          <div class="csPair"><span>Steer request</span><b class="amber" id="hwCmd"></b></div>
-          <div class="csPair"><span>Wheel angle</span><b class="aqua" id="hwAngle"></b></div>
-          <div class="csPair"><span>Drive</span><b id="hwDrive"></b></div>
-          <div class="csBar"><b id="driveBar"></b></div>
-          <div class="csPair"><span>Brake</span><b id="hwBrake"></b></div>
-          <div class="csBar"><b id="brakeBar"></b></div>
-        </div>
-      </div>
-      <div class="csResult"><span>Speed</span><strong id="hwResponse"></strong></div>
-    </section>
   </div>
-  <section class="panel csSteps">
-    ${[
-      [
-        'Sensor inputs',
-        ['GPS · simulated', 'IMU heading', 'Wheel encoder', 'LiDAR / radar', 'Leader gap'],
-      ],
-      [
-        'Controller',
-        ['Lookahead point', 'Bearing − heading', 'Steer request', 'Speed limit', 'Path check'],
-      ],
-      ['Commands', ['Decision', 'Target speed', 'Steering', 'Throttle / brake', 'Reason']],
-      ['Feedback', ['New position', 'New heading', 'New speed', 'Wheel angle', 'Distance moved']],
-    ]
-      .map(
-        ([title, labels], i) =>
-          `<div class="csStep"><h2><b>${i + 1}</b>${title}${i === 3 ? icon('restart') : icon('arrow')}</h2>${labels.map((label, j) => `<div class="csPair"><span>${label}</span><b id="csV${i}${j}"></b></div>`).join('')}</div>`,
-      )
-      .join('')}
-  </section>
-
-  <section class="panel hardwareFlow">
-    <div class="csHead"><h2>${icon('control')}Hardware signals</h2><span id="signalFrame"></span></div>
-    <div id="signalParts" aria-label="Choose a simulated component">${parts.map(([name], i) => '<button data-part="' + i + '" aria-pressed="' + (i === 7) + '">' + name + '</button>').join('')}</div>
-    <div class="signalCols">${['Input', 'How it works', 'Output'].map((name, i) => '<div><small>' + name + '</small><strong id="signalValue' + i + '"></strong><p id="signalNote' + i + '"></p></div>').join('')}</div>
-  </section>
-  <section class="panel csChecks">
+  <section class="panel csChecks" id="frameChecks">
     <div class="csChecksHead"><h2>${icon('activity')}Frame checks</h2><span id="csCount"></span><span class="csMinor">Select a check to see the calculation</span></div>
     <div class="csTabs">${details.map(([id, name]) => `<button data-proof="${id}">${name}</button>`).join('')}</div>
-    <div id="csProof"></div>
+    <div id="csProof"></div><div id="mhProof" hidden></div>
     <details id="csSource">
       <summary>View source code and frame data</summary>
       <p>Internal units are decimetres, seconds and radians. Heading, bearing and error are in degrees. Pedals are percentages. GPS and central ranges use degrees and metres respectively.</p>
       <div class="csSourceGrid"><div><h3>Controller source</h3><pre id="csCode"></pre></div><div><h3>Captured signals</h3><pre id="csPacket"></pre></div></div>
     </details>
   </section>
-  <div class="csBottom">Mapped pit ramps · offline simulation · 20 Hz range scans · 60 Hz control · up to 10 s of frame history per truck</div>`;
+  <div class="csBottom">Illustrative hardware · common wheel speed · ideal traction · Mapped pit ramps · offline simulation · 20 Hz range scans · 60 Hz control · up to 10 s of frame history per truck</div>`;
 }
 
 function proofText(key, f, prev) {
@@ -202,6 +146,13 @@ function proofText(key, f, prev) {
 
 export function reachedTrigger(f, trigger) {
   if (!trigger) return false;
+  if (['Left', 'Right', 'Straight'].includes(trigger))
+    return !f.control.holding && f.control.target > 0 && f.control.turn === trigger;
+  if (trigger === 'Accelerate') return f.control.actuation.motorNm > 0;
+  if (trigger === 'Hoist rising') return f.mechanism.hoist.flow > 0;
+  if (trigger === 'Bed raised') return f.after.bed === 1 && f.mechanism.hoist.valve === 0;
+  if (trigger === 'Hoist lowering') return f.mechanism.hoist.flow < 0;
+  if (trigger === 'Bed down') return f.bedBefore > 0 && f.after.bed === 0;
   if (trigger === 'Bay entry') return f.path[0]?.pass && f.progress >= f.path[0].entry;
   if (trigger === 'Loading') return f.state === 'loading';
   if (trigger === 'Unloading') return f.state === 'tip';
@@ -299,7 +250,7 @@ export function drawPage(a, fleet, f, prev, paused, review, test, key, pending) 
     o = c.obs,
     s = o.evidence,
     p = f.after;
-  $('csTruck').value = String(a.index);
+  $('csTruck').value = String(profiles.indexOf(a.p));
   $('csTruck').disabled = test;
   $('labBadge').hidden = !test;
   $('csExit').hidden = !test;
@@ -316,13 +267,13 @@ export function drawPage(a, fleet, f, prev, paused, review, test, key, pending) 
   put('csRock', fleet.rocks.length ? 'Manage rocks' : 'Place rocks');
   $('csRock').disabled = review;
   $('csRock').classList.toggle('closed', fleet.rocks.length > 0);
-  drawSignals(f);
+  if (!drawFlow(f, prev, paused, review)) drawHardware(a, f, paused, review);
   const note = review
     ? 'Reviewing a recorded frame. Latest returns to the paused truck. Play resumes from the latest frame.'
     : pending
       ? 'Input changed. Next frame applies it to the simulation.'
       : test
-        ? 'Test drive. Use Play, Next frame or Run until. Returning restores your original fleet.'
+        ? 'Isolated test · Select a step to freeze this frame. Return to fleet restores your shift.'
         : '';
   $('csNote').hidden = !note;
   put('csNote', note);
@@ -330,55 +281,6 @@ export function drawPage(a, fleet, f, prev, paused, review, test, key, pending) 
   drawRoute($('csMap'), f);
   $('csCap').value = String((review ? f.speedCap : a.speedCap) ?? '');
   $('csCap').disabled = review;
-  put('hwCmd', angle(c.steer));
-  put('hwAngle', angle(p.steer));
-  put('hwDrive', pct(c.actuation.throttle));
-  put('hwBrake', pct(c.actuation.brake));
-  $('driveBar').style.width = c.actuation.throttle + '%';
-  $('brakeBar').style.width = c.actuation.brake + '%';
-  for (const [i, x] of [19, 107].entries()) {
-    $('wheel' + i).setAttribute(
-      'transform',
-      'rotate(' + (p.steer * 180) / Math.PI + ' ' + x + ' 41)',
-    );
-    $('wheelCmd' + i).setAttribute(
-      'transform',
-      'rotate(' + (c.steer * 180) / Math.PI + ' ' + x + ' 41)',
-    );
-  }
-  document.querySelectorAll('.csLamp').forEach((l) => (l.style.opacity = c.brake > 0 ? 1 : 0.13));
-  put('hwResponse', num(o.speed * 0.36) + ' → ' + speed(p.speed));
-  const cells = [
-    [
-      num(o.gps.lat, 6) + ', ' + num(o.gps.lon, 6),
-      deg(o.heading),
-      speed(o.speed),
-      num(s.central.front) + ' / ' + num(s.central.radar) + ' m',
-      Number.isFinite(o.gap) ? m(o.gap) : 'No leader',
-    ],
-    [
-      c.holding ? 'Hold' : num(c.goal.x / 10, 2) + ', ' + num(c.goal.y / 10, 2) + ' m',
-      deg(c.error),
-      angle(c.steer),
-      c.limiting + ' · ' + speed(c.target),
-      o.noRoute ? 'No route' : o.obstacle ? 'Blocked' : s.inPath ? 'Beyond limit' : 'Clear',
-    ],
-    [
-      c.action + (c.action === c.turn ? '' : ' · ' + c.turn),
-      speed(c.target),
-      angle(c.steer),
-      pct(c.throttle) + ' / ' + pct(c.brake),
-      c.reason,
-    ],
-    [
-      num(p.x / 10, 3) + ', ' + num(p.y / 10, 3) + ' m',
-      deg(((p.a * 180) / Math.PI + 450) % 360),
-      speed(p.speed),
-      angle(p.steer),
-      num(f.travel * 1000, 2) + ' mm',
-    ],
-  ];
-  cells.forEach((row, i) => row.forEach((v, j) => put('csV' + i + j, v)));
   const checks = Object.values(f.checks);
   const total = checks.filter((x) => x !== null).length;
   put('csCount', checks.filter(Boolean).length + ' / ' + total + ' passed');
@@ -390,6 +292,8 @@ export function drawPage(a, fleet, f, prev, paused, review, test, key, pending) 
     el.setAttribute('aria-pressed', String(id === key));
     el.title = result === null ? 'First frame' : result ? 'Passed' : 'Review this calculation';
   }
+  $('mhProof').hidden = key !== 'actuator';
+  if (key === 'actuator') $('mhProof').innerHTML = hardwareProof(f);
   if ($('csSource').open) {
     if ($('csCode').dataset.key !== key) {
       $('csCode').dataset.key = key;
@@ -423,172 +327,4 @@ export function saveFrames(a) {
   link.download = 'Control-' + a.p.id + '-frame-' + a.frames.at(-1).tick + '.csv';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 3000);
-}
-
-// Every value below is derived from the same captured controller frame.
-// The explanation stays attached to the selected component during replay.
-const coords = (q) => num(q.x / 10, 3) + ', ' + num(q.y / 10, 3) + ' m';
-const parts = [
-  [
-    'GPS',
-    ({ o }) => [
-      coords(o),
-      'The virtual mine supplies a local east and south position.',
-      'Coordinate conversion',
-      'A fixed geographic origin converts the simulated location to a GPS fix. The software converts it back to map coordinates.',
-      num(o.gps.lat, 7) + '°, ' + num(o.gps.lon, 7) + '°',
-      'Guidance uses this fix to locate the truck relative to its waypoint. No satellite link is involved.',
-    ],
-  ],
-  [
-    'IMU',
-    ({ o, c, p }) => [
-      deg(o.heading) + ' heading',
-      'The simulated IMU reads the direction the truck faces at the start of this frame.',
-      deg(c.bearing) + ' target bearing',
-      'Subtract the heading from the waypoint bearing and wrap the difference to ±180°. With the brake held at a station the error is zero.',
-      deg(c.error) + ' heading error',
-      'The steering controller uses this error. Filtered yaw rate after motion is ' +
-        angle(p.yawRate) +
-        '/s.',
-    ],
-  ],
-  [
-    'Wheel encoder',
-    ({ c, o, p }) => [
-      speed(o.speed),
-      'The encoder model reads wheel speed from the previous vehicle response. It assumes rolling without slip.',
-      speed(c.target) + ' target',
-      'The controller subtracts measured speed from target speed to request acceleration or braking.',
-      num((c.target - o.speed) * 0.36, 3) + ' km/h error',
-      'The next encoder sample uses the updated speed of ' + speed(p.speed) + '.',
-    ],
-  ],
-  [
-    'LiDAR',
-    ({ s }) => [
-      '97 front · 49 rear rays',
-      'The simulated scanner casts rays to the nearest wall, rock or range limit at 20 Hz.',
-      num(s.central.front) + ' m front',
-      'The centre reading is the minimum of five central rays. Forward detection compares each hit with its mapped wall distance.',
-      num(s.central.rear) + ' m rear',
-      'Rear readings are displayed for monitoring. Only the forward scans enter the obstacle check.',
-    ],
-  ],
-  [
-    'Radar',
-    ({ s }) => [
-      '29 forward rays',
-      'The virtual radar looks up to 30 m ahead over a 42° field of view.',
-      num(s.central.radar) + ' m central range',
-      'Each return is checked against the wall map. The controller uses forward radar and LiDAR candidates together.',
-      s.candidates + ' combined candidates',
-      'Only unexpected hits near the centreline qualify. Perception then checks whether they intersect the selected path.',
-    ],
-  ],
-  [
-    'Perception',
-    ({ s, o }) => [
-      s.compared + ' forward rays',
-      s.candidates +
-        ' ray returns passed the early-hit test. The nearest candidate is ' +
-        (s.range === null ? 'absent' : m(s.range)) +
-        '.',
-      s.inPath ? 'On the path' : 'No overlap',
-      'Check for overlap with the next 24.5 m. A return on the path within 20.6 m requests a stop. A lost scan also stops the truck.',
-      o.obstacle ? 'Brake request' : 'Path check clear',
-      'The controller combines this result with road availability, speed limits and fleet spacing.',
-    ],
-  ],
-  [
-    'Controller',
-    ({ o, c }) => [
-      speed(o.speed) + ' · ' + deg(o.heading),
-      c.holding
-        ? 'The truck is holding at the stop.'
-        : 'The next reference point is ' +
-          coords(c.goal) +
-          '. The heading error is ' +
-          deg(c.error) +
-          '.',
-      c.limiting + ' · ' + speed(c.target),
-      'Pure pursuit computes steering. The lowest applicable speed limit sets the target. A blocked path overrides it with zero.',
-      c.action + ' · ' + angle(c.steer),
-      pct(c.throttle) + ' throttle and ' + pct(c.brake) + ' brake go to the simulated actuators.',
-    ],
-  ],
-  [
-    'Steering motor',
-    ({ o, c, p, v }) => [
-      angle(c.steer) + ' requested',
-      'The motor compares the command with the previous wheel angle of ' + angle(o.steer) + '.',
-      angle(v.change) + ' this frame',
-      'The motor follows the request with a 0.10 s response time and a 2.4 rad/s turning limit.',
-      angle(p.steer) + ' applied',
-      'This wheel angle turns the truck as it moves and becomes the next steering feedback value.',
-    ],
-  ],
-  [
-    'Drive motor',
-    ({ v, o, p }) => [
-      pct(v.throttle) + ' throttle',
-      'The speed controller sends a percentage demand. Starting speed is ' + speed(o.speed) + '.',
-      num(v.drive / 10, 3) + ' m/s² drive',
-      'Full throttle adds 1.90 m/s². Any braking request disables drive for this step.',
-      speed(p.speed),
-      'The model integrates drive minus braking for one frame. The encoder reads this speed next.',
-    ],
-  ],
-  [
-    'Brake',
-    ({ v, o, p }) => [
-      pct(v.brake) + ' brake',
-      'The controller requests deceleration or a holding brake. Starting speed is ' +
-        speed(o.speed) +
-        '.',
-      num(v.braking / 10, 3) + ' m/s² demand',
-      'The brake scales from zero to 3.10 m/s² and overrides the drive motor. Speed is clamped at zero.',
-      speed(p.speed),
-      'The measured acceleration is ' +
-        num(p.acc / 10, 3) +
-        ' m/s². Holding a stationary truck produces zero movement.',
-    ],
-  ],
-  [
-    'Chassis',
-    ({ f, o, p }) => [
-      angle(p.steer) + ' · ' + speed(p.speed),
-      'The motion model receives the applied wheel angle and the integrated speed.',
-      num(f.travel * 1000, 2) + ' mm travelled',
-      'A 3.80 m wheelbase bicycle model advances the pose from ' +
-        coords(o) +
-        ' using the midpoint heading.',
-      coords(p),
-      'The new pose supplies the next GPS and IMU inputs. The frame check compares it with the motion equation.',
-    ],
-  ],
-  [
-    'Dump bed',
-    ({ f, p }) => [
-      pct(100 * f.cargoBefore) + ' loaded',
-      'The station sequence uses payload, arrival and elapsed service time. Its current state is ' +
-        f.state +
-        '.',
-      deg(48 * f.bedBefore) + ' → ' + deg(48 * p.bed),
-      'At the crusher the simulated hoist raises the bed, releases the load and lowers the bed. This is a timed service model.',
-      pct(p.cargo * 100) + ' loaded',
-      'The next frame uses the updated bed position and payload. The truck finishes service before departing.',
-    ],
-  ],
-];
-function drawSignals(f) {
-  const selected = Number(document.querySelector('[data-part][aria-pressed=true]').dataset.part);
-  const [name, describe] = parts[selected],
-    c = f.control;
-  const values = describe({ f, c, o: c.obs, s: c.obs.evidence, p: f.after, v: c.actuation });
-  put('signalFrame', name + ' · ' + f.truck + ' · #' + f.tick + ' · simulated');
-  for (let i = 0; i < 3; i++) {
-    put('signalValue' + i, values[i * 2]);
-    put('signalNote' + i, values[i * 2 + 1]);
-  }
 }

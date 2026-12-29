@@ -10,7 +10,7 @@ import { profiles, channels, phase, locations } from './catalog.js';
 import { measure } from './signals.js';
 import { dispatch, bayOwner } from './traffic.js';
 
-export function newFleet(roadAt, testRun = false) {
+export function newFleet(roadAt, testRun = false, profile = profiles[0]) {
   const fleet = {
     time: 0,
     ticks: 0,
@@ -30,7 +30,7 @@ export function newFleet(roadAt, testRun = false) {
     points: [],
     bypassClosed: false,
     roadAt,
-    assets: (testRun ? profiles.slice(0, 1) : profiles).map((p, i) => {
+    assets: (testRun ? [profile] : profiles).map((p, i) => {
       const run = createSimulation('clear', roadAt);
       run.truck.limit = p.max;
 
@@ -264,6 +264,7 @@ export function advance(fleet) {
       a.run.truck.pose = prev.pose;
       a.run.truck.steer = prev.steer;
       a.run.truck.odo = prev.odo;
+      a.run.truck.pumpTurns = prev.pumpTurns;
       updateScene(a, fleet);
       if (!fleet.testRun) stage(a, fleet);
     }
@@ -278,6 +279,8 @@ export function advance(fleet) {
     t.bypassClosed = fleet.bypassClosed;
     t.limit = Math.min(a.p.max, a.speedCap === null ? Infinity : a.speedCap / 0.36);
     setDetour(fleet, a);
+    t.kind = a.p.kind;
+    t.ratedKg = a.p.cap * a.p.fill * 1000;
     a.run.step();
     if (t.detourChanged)
       event(a, 'Passing via ' + t.route.find((e) => e.pass)?.pass + ' bay', 'warn');
@@ -313,6 +316,7 @@ export function advance(fleet) {
     // The chart and CSV history remain at five samples per simulated second.
     a.frame = c;
     a.values = measure(a, a.now);
+    frame.readings = a.values;
     if (a.lastAction !== c.action) {
       event(
         a,

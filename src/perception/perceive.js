@@ -54,12 +54,23 @@ export function perceive(frame, roadAt, route, offset) {
       });
     }
   }
+  // Keep the exact beam endpoints for replay. Frames between scans share this immutable sample.
+  const beams = detections.scans.map((scan) => {
+    const points = new Float64Array(scan.rays.length * 3);
+    scan.rays.forEach((r, i) => {
+      points[i * 3] = r.x;
+      points[i * 3 + 1] = r.y;
+      points[i * 3 + 2] = r.hazard ? 2 : r.hit ? 1 : 0;
+    });
+    return { key: scan.key, src: scan.src, points };
+  });
   return {
     ...detections,
     quality: frame.quality,
     range,
     block,
     evidence: {
+      beams,
       central,
       example,
       compared,

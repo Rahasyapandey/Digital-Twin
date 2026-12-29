@@ -1,10 +1,14 @@
+import { verifyHardware } from '../control/mechanisms.js';
 // The build injects the same readable source files that esbuild compiles.
 const sources = typeof __CONTROL_SOURCES__ === 'undefined' ? {} : __CONTROL_SOURCES__;
 const slices = {
   input: [
+    ['sensors/chassis', 'export function readChassis'],
+    ['sensors/gps', 'const origin'],
     ['simulation/workflow', 'function scan()', 'function toggleObstacle'],
     ['control/guidance', 'export function observe', 'export function ahead'],
     ['sensors/range', 'export function readSensors'],
+    ['engine/signals', 'export function measure'],
   ],
   perception: [
     ['perception/detection', 'export function detectObstacles'],
@@ -18,16 +22,22 @@ const slices = {
     ['control/drive', 'if (obs.noRoute)', 'if (pullIn && t.s'],
   ],
   control: [
+    ['control/guidance', 'export function ahead', 'export function command'],
     ['control/drive', 'const obs = observe', 'if (t.parked)'],
     ['control/guidance', 'export function command', '// Integrate the commands'],
   ],
-  actuator: [['control/actuators', 'export function applyActuators']],
+  actuator: [
+    ['control/actuators', 'export function applyActuators'],
+    ['control/mechanisms', 'export const designs'],
+    ['control/stations', 'export function park'],
+  ],
   motion: [
     ['control/guidance', 'export function move'],
     ['sensors/motion', 'export function updateMotion'],
   ],
   feedback: [
     ['engine/frames', 'const prev = previous', 'export function capture'],
+    ['control/mechanisms', 'export function wheelState', '// Independent'],
     ['control/guidance', 'export function observe', 'export function ahead'],
   ],
 };
@@ -58,6 +68,8 @@ export function signalsFor(f, key, prev) {
     p = f.after;
   const fields = {
     input: {
+      chassis: o.chassis,
+      auxiliaryTelemetry: f.readings,
       gps: o.gps,
       x: o.x,
       y: o.y,
@@ -111,6 +123,12 @@ export function signalsFor(f, key, prev) {
     },
     control: {
       goal: { x: c.goal.x, y: c.goal.y },
+      routePreview_dm: c.preview,
+      dx_dm: c.dx,
+      dy_dm: c.dy,
+      uncappedSteer_rad: c.rawSteer,
+      heading_deg: o.heading,
+      turn: c.turn,
       bearing: c.bearing,
       error: c.error,
       lookahead: c.lookahead,
@@ -124,6 +142,8 @@ export function signalsFor(f, key, prev) {
       brake: c.brake,
     },
     actuator: {
+      hardwareChecks: verifyHardware(f),
+      mechanism: f.mechanism,
       steerBefore: o.steer,
       steerRequested: c.steer,
       speedBefore: o.speed,
@@ -136,9 +156,11 @@ export function signalsFor(f, key, prev) {
       applied: c.actuation,
       newPose: { x: p.x, y: p.y, a: p.a },
       distance_m: f.travel,
+      yawStep_rad: c.deltaYaw ?? 0,
       stopLatch: f.stopLatch,
     },
     feedback: {
+      wheel: f.mechanism.wheel,
       previous: prev?.after ?? null,
       input: { x: o.x, y: o.y, a: o.yaw, speed: o.speed, steer: o.steer },
       output: p,

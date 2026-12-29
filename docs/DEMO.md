@@ -31,9 +31,29 @@ A truck finishing a service queues the new destination and reserves the requeste
 
 For a long hold, use a parking bay to allow other trucks to pass. Excavation, unloading and workshop are shared stops on the main route. At these stops a truck completes any required service once and stays in place until release, so following traffic may need to wait. A full truck never takes a second load. An empty truck never adds to delivered tonnage. Restarting the simulation clears all assignments.
 
+## A guided turn
+
+1. Choose **Control system → Test drive → Steering on bend**. The yellow point is the target. The top of the local view is the current heading. The vehicle glyph marks the reference point. It is drawn for readability.
+2. Select **Processing** and show the map coordinates of the truck and target. **Decision** uses the signed difference between compass bearing and heading. Point out how the steering request also depends on distance.
+3. Select **Actuation**. Compare the requested wheel angle with the applied angle. The shaft moves only part of the way to the requested angle in one control period.
+4. Select **Feedback**, then **Check next input**. The previous wheel angle, speed and heading should be read back on the next cycle.
+5. Choose **Run until → Right**. The simulator advances until a positive steering request crosses the turn-label threshold. If the old angle is still left, explain why the truck needs more than one step to change direction.
+6. In **Test drive → Rock ahead**, use **Run until → Brake**. **Processing** compares the recorded range with the wall-only reference. **Decision** shows why the controller requests zero speed. **Actuation** shows the resulting brake pressure. **Feedback** shows how far the truck still travelled that frame.
+
+### Two recorded decisions on the same bend
+
+Use HT-01 for these readings. The figures below come from the included steering capture. The equations use unrounded values.
+
+| Frame | Heading | Target bearing | Signed error | Wheel request | Wheel response |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 85.064° | 83.237° | −1.827° | −4.332° left | −0.722° |
+| 341 | 63.013° | 64.056° | +1.043° | +2.018° right | +1.758° |
+
+Show the second row with **Run until → Right**. Frame 341 starts with the wheels at +1.706°. The motor increases the angle by about 0.052° in 16.67 ms. Choose **Check next input**. Frame 342 now reads +1.758°. The first row shows a larger correction because of the larger angular error and shorter distance to the target.
+
 ## Read a single decision
 
-Choose **Left** from **Run until…**. The fleet pauses as soon as the selected truck commands that action. Read the four stages on Control system. **Next frame** advances exactly one controller cycle (about 16.67 milliseconds of simulation time). **Frame checks** displays the actual operands and limits used that step. While the simulation runs, the display refreshes periodically. Pausing shows the most recent controller step.
+Choose **Left** from **Run until…**. The fleet pauses as soon as the selected truck commands that action. Select **Sensor input** on **Decision flow**, then press **Next step** four times. The frame number stays fixed as the five stages change. **Next frame** advances exactly one controller cycle (about 16.67 milliseconds of simulation time). **Frame checks** displays the actual operands and limits used that step. While the simulation runs, the display refreshes periodically. Pausing shows the most recent controller step.
 
 A negative heading error indicates a point to the left. A positive error means right. For example, if the truck faces 53° and the waypoint bearing is 41.4°, the error is −11.6°. The truck should turn left. Steering depends on look-ahead distance and wheelbase, so its angle can differ from the heading error. Near zero steering the label reads Straight.
 
@@ -45,7 +65,16 @@ A negative heading error indicates a point to the left. A positive error means r
 
 ## Demonstrate obstacle braking
 
-Open **Control system → Test drive → Rock ahead**. Select **Run until → Brake**. Compare the range check, steering and pedal commands, the Brake component and speed. Select **Next frame** to compare the encoder with the preceding measured speed. Run until **Stop** and then **Reroute**. The truck follows the rim bypass.
+### Hardware review
+
+1. Select **HT-02** on **Control system**. Select **3D hardware → Cutaway**. Drag to look under the bed. Choose **Test drive → Steering on bend**. Compare the requested and measured wheel angles. Use **Next frame** to see the previous measurement become the next input.
+2. Choose **Test drive → Dump cycle**. Select **Run until → Bed raised**. The valve has closed and the pump has stopped. Use the slider to see both cylinders partway through their stroke. Click **Pump motor**, **Control valve** and **Lift cylinders** on that same frame.
+3. Select **Latest** and **Run until → Hoist lowering**. The return flow is negative and the pump stays off. Switch to **Exterior** to see the bed lower. Press **0.1×** and **Play** to slow the motion.
+4. Select the hardware check count. Compare the expected and recorded values and read the code beneath them. **Return to fleet** restores your original trucks and assignments.
+
+### Obstacle review
+
+Open **Control system → Test drive → Rock ahead**. Select **Run until → Brake**. Compare the range check, steering and pedal commands, the **Speed & brake** calculation and speed. Select **Next frame** to compare the encoder with the preceding measured speed. Run until **Stop** and then **Reroute**. The truck follows the rim bypass.
 
 ## Demonstrate bay detours
 

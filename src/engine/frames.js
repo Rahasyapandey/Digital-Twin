@@ -1,3 +1,12 @@
+import { ahead } from '../control/guidance.js';
+import {
+  steeringRatio,
+  pinionRadius,
+  designs,
+  idleHoist,
+  wheelState,
+  verifyHardware,
+} from '../control/mechanisms.js';
 import { angle, clamp } from '../shared/math.js';
 import { gpsFix } from '../sensors/gps.js';
 import { branches } from '../planning/junction.js';
@@ -25,7 +34,11 @@ export function validateFrame(f, previous) {
     near(gps.lon, o.gps.lon, 1e-9) &&
     f.scanAge >= -1e-6 &&
     f.scanAge <= 0.05001 &&
-    o.speed >= 0;
+    o.speed >= 0 &&
+    near(o.chassis.wheelRate * designs[f.mechanism.kind].radius * 10, o.speed) &&
+    near(o.chassis.motorAngle / steeringRatio, o.steer) &&
+    near(o.yaw, o.chassis.yaw) &&
+    near(o.heading, (450 + o.yaw * deg) % 360);
   const perception =
     sample.hazard ===
       (sample.hit && Math.abs(sample.side) < 17 && sample.distance < sample.expected - 5) &&
@@ -62,7 +75,18 @@ export function validateFrame(f, previous) {
     f.speedCap === null ? Infinity : f.speedCap / 0.36,
     path[0]?.name === 'bypass' ? 32 : 52,
   );
+  const preview = c.holding ? 0 : 32 + o.speed * 0.14;
+  const point = c.holding ? o : path.length ? ahead({ s: f.progress, route: path }, preview) : null;
   const control =
+    !!point &&
+    near(point.x, c.goal.x) &&
+    near(point.y, c.goal.y) &&
+    near(c.preview, preview) &&
+    near(dx, c.dx) &&
+    near(dy, c.dy) &&
+    near(c.lookahead, Math.hypot(dx, dy)) &&
+    near(c.rawSteer, c.holding ? 0 : Math.atan2(76 * Math.sin(err), Math.hypot(dx, dy))) &&
+    near(angle(((c.bearing - o.heading) * Math.PI) / 180 - err), 0) &&
     (c.holding || near(c.limits.Route, routeCeiling)) &&
     near(err * deg, c.error) &&
     near(desired, c.steer) &&
@@ -74,10 +98,16 @@ export function validateFrame(f, previous) {
   const demand = c.throttle * 0.19 - c.brake * 0.31;
   const expectedSpeed = Math.max(0, o.speed + demand * c.dt);
   const actuator =
+    Object.values(verifyHardware(f)).every(Boolean) &&
     [c.throttle, c.brake].every((k) => k >= 0 && k <= 100) &&
     c.throttle * c.brake === 0 &&
     near(c.throttle, v.throttle) &&
     near(c.brake, v.brake) &&
+    near(v.servo.shaftBefore, o.steer * steeringRatio) &&
+    near(v.servo.shaftTarget, c.steer * steeringRatio) &&
+    near(v.servo.shaftAfter, expectedSteer * steeringRatio) &&
+    near(v.servo.rack, expectedSteer * steeringRatio * pinionRadius) &&
+    near(v.servo.shaftRate * c.dt, (expectedSteer - o.steer) * steeringRatio) &&
     near(v.steer, expectedSteer) &&
     near(v.speed, expectedSpeed) &&
     (c.target === 0 && o.speed === 0 ? near(c.brake, 100) : near(demand, c.effort));
@@ -86,6 +116,7 @@ export function validateFrame(f, previous) {
   // A final sub-millimetre crossing latches zero speed after pose integration.
   const stopLatch = f.stopLatch && c.remaining <= ds * 1.5 + 0.003 && p.speed === 0;
   const motion =
+    near(c.deltaYaw ?? 0, yaw) &&
     near(p.steer, expectedSteer) &&
     (near(p.speed, expectedSpeed) || stopLatch) &&
     near(p.x, o.x + ds * Math.cos(o.yaw + yaw / 2)) &&
@@ -99,7 +130,10 @@ export function validateFrame(f, previous) {
       near(o.steer, prev.steer) &&
       near(o.x, prev.x) &&
       near(o.y, prev.y) &&
-      near(angle(o.yaw - prev.a), 0);
+      near(angle(o.yaw - prev.a), 0) &&
+      near(prev.bed, f.bedBefore) &&
+      near(prev.cargo, f.cargoBefore) &&
+      near(prev.odo + c.actuation.distance, p.odo);
   return { input, perception, route: !!route, control, actuator, motion, feedback };
 }
 
@@ -132,8 +166,18 @@ export function capture(a, fleet) {
 
     speedCap: a.speedCap,
     truckMax: a.p.max,
+    mechanism: {
+      kind: a.p.kind,
+      capacity: a.p.cap * a.p.fill,
+      rated: a.p.cap,
+      hoist: t.hoist || idleHoist,
+      wheel: wheelState(t.v, t.odo, a.p.kind),
+      beforeWheel: wheelState(c.obs.speed, t.odo - c.actuation.distance, a.p.kind),
+    },
     after: {
       ...t.pose,
+      odo: t.odo,
+      pumpTurns: t.pumpTurns,
       bed: t.bed,
       cargo: t.cargo,
       yawRate: t.yawRate,
@@ -213,7 +257,19 @@ export function frameCsv(frames) {
       remaining_m: c.remaining / 10,
       waypoint_x_m: c.goal.x / 10,
       waypoint_y_m: c.goal.y / 10,
+      encoder_rad_s: o.chassis.wheelRate,
+      preview_m: c.preview / 10,
+      delta_east_m: c.dx / 10,
+      delta_south_m: c.dy / 10,
+      chord_m: c.lookahead / 10,
       bearing_deg: c.bearing,
+      raw_steer_deg: c.rawSteer * deg,
+      servo_in_rad: v.servo.shaftBefore,
+      servo_target_rad: v.servo.shaftTarget,
+      servo_out_rad: v.servo.shaftAfter,
+      servo_rpm: (v.servo.shaftRate * 30) / Math.PI,
+      rack_mm: v.servo.rack * 1000,
+      yaw_step_deg: (c.deltaYaw ?? 0) * deg,
       error_deg: c.error,
       ...Object.fromEntries(
         Object.entries(c.limits).map(([k, n]) => ['limit_' + k + '_kmh', n * 0.36]),
@@ -231,6 +287,20 @@ export function frameCsv(frames) {
       steer_was_deg: o.steer * deg,
       wheel_deg: p.steer * deg,
       speed_kmh: p.speed * 0.36,
+      mass_kg: v.mass,
+      motor_torque_each_nm: v.motorNm,
+      shaft_rpm: f.mechanism.wheel.shaft,
+      tractive_n: v.tractiveN,
+      brake_bar: v.brakeBar,
+      brake_nm_per_wheel: v.brakeNm,
+      wheel_rpm: f.mechanism.wheel.rpm,
+      encoder_count: f.mechanism.wheel.count,
+      steer_step_deg: v.change * deg,
+      pump_rpm: f.mechanism.hoist.rpm,
+      valve_pct: f.mechanism.hoist.valve,
+      oil_lpm: f.mechanism.hoist.flow,
+      cylinder_mm: f.mechanism.hoist.stroke * 1000,
+      bed_request_deg: f.mechanism.hoist.reference * 48,
       bed_deg: p.bed * 48,
       load_pct: p.cargo * 100,
       new_heading_deg: (p.a * deg + 450) % 360,

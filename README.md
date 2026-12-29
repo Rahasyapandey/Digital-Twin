@@ -30,6 +30,20 @@ Select a truck and choose **North bay**, **South bay**, **East bay** or **West b
 
 A manual destination overrides the automatic mission. Sending a truck to **Excavation**, **Unloading** or **Workshop** can hold a shared platform and delay the queue. A truck ordered to stay at its current workshop slot holds that slot until **Release**. Choose a side bay for longer holds. Reloading clears assignments.
 
+## Trace a turn from the sensors to the wheels
+
+1. Open **Control system → Decision flow** and select **Test drive → Steering on bend**. The model starts on a mapped curve. It calculates a command each step.
+2. Select **Sensor input** to pause on one frame. Use **Next step** to see the target point, decision, servo response and resulting heading for that same frame.
+3. **Check next input** advances by one control cycle and compares the current inputs with the preceding outputs. **Run until → Right** finds a right turn by running the controller.
+4. Select **Inspect 3D** to see that truck and frame. **Decision flow** returns to the diagrams. **View code** opens the matching implementation and captured data.
+5. Choose **Speed & brake** to see how a speed cap, traffic, an obstacle or a station changes the request. Choose **Hoist** during a dump cycle for the lift sequence.
+
+## Inspect a virtual truck
+
+Choose **Control system → HT-02 → 3D hardware → Cutaway**. Drag to rotate the truck, or use the side and rear camera buttons. Click a label, a visible part, or an entry in the component list. The panel explains that part in four steps. Select a wheel in **Wheel feedback** to read its encoder.
+
+For a quick review, select **Test drive → Dump cycle**. Advance one step or play at **0.1×**. Follow the pump, valve, cylinders and bed. **Run until → Bed raised** stops during the hold. Select **View code and frame data** to inspect the calculation and the captured numbers. Use **Return to fleet** to restore the original shift.
+
 ## Inspect a decision
 
 Open **Control system** to see the route, sensor inputs, steering, pedals, hardware signals and feedback. **Next frame** advances one controller step. The **Test drive** list pauses the fleet and opens one isolated truck. **Return to fleet** restores the original shift. **Frame CSV** saves up to 600 steps from one truck. **Export CSV** saves up to five minutes of fleet history at 5 Hz.

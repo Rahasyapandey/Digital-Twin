@@ -1,3 +1,4 @@
+import { applyHoist } from './mechanisms.js';
 import { stops } from '../world/route-map.js';
 import { plan } from '../planning/shortest-path.js';
 import { station } from '../world/scenarios.js';
@@ -64,11 +65,13 @@ export function park(truck, dt, note) {
     }
   } else if (truck.target === 'dump') {
     const q = truck.wait;
-    truck.bed = min(smooth(clamp(q / 2)), smooth(clamp((5 - q) / 1.7)));
+    const reference = min(smooth(clamp(q / 2)), smooth(clamp((5 - q) / 1.7)));
+    applyHoist(truck, reference, dt);
+    if (!truck.hoist.permit) return;
     truck.cargo = 1 - smooth(clamp((q - 1.3) / 1.8));
     truck.delivered = 1 - truck.cargo;
     truck.state = q < 3.3 ? 'tip' : 'lower';
-    if (q >= 5) {
+    if (q >= 5 && truck.bed === 0) {
       note('Bed down · empty');
       finish(truck, 'start', note);
     }

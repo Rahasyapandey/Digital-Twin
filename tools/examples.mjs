@@ -28,3 +28,10 @@ writeFileSync(
     .filter((l, i) => !i || l.split(',')[1] === 'HT-03')
     .join('\n') + '\n',
 );
+
+// A genuine left-to-right transition on the existing road, without a steering override.
+import { profiles } from '../src/engine/catalog.js';
+import { startLab } from '../src/engine/lab.js';
+const bend = startLab(() => true, profiles[0], 'bend');
+for (let i = 1; i < 500; i++) advance(bend);
+writeFileSync('examples/steering-frames.csv', frameCsv(bend.assets[0].frames) + '\n');
