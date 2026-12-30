@@ -36,14 +36,14 @@ export function installPage() {
     <h1>Control system</h1>
     <select id="csTruck" aria-label="Truck to inspect">${profiles.map((p, i) => '<option value="' + i + '">' + p.id + '</option>').join('')}</select>
     <span id="labBadge" hidden>Test truck</span>
-    <select id="csTest" aria-label="Trace an example">
-     <option value="">Trace an example…</option>
+    <select id="csTest" aria-label="Try a scenario">
+     <option value="">Try a scenario…</option>
      <option value="rock">Rock ahead · braking</option><option value="left">Left turn</option><option value="right">Right turn</option><option value="open">Accelerating</option>
-     <option value="detour">Blocked road · replan</option><option value="dumpBay">Reverse into dumping bay</option>
+     <option value="detour">Blocked road · replan</option><option value="dumpBay">Reverse into dumping bay</option><option value="plant">Coal wash cycle</option>
      <option value="tip">Raise the bed</option><option value="load">Excavator loading</option>
      <option value="bay">Bay detour</option><option value="tour">Four bay detours</option><option value="none">No open route</option>
     </select>
-    <button class="csBtn" id="csExit" hidden>Return to fleet</button>
+    <button class="csBtn" id="sampleMine" hidden>Play in mine</button><button class="csBtn" id="csExit" hidden>Return to fleet</button>
     <select id="moreTools" aria-label="More controls">
      <option value="">More tools</option><option value="tfHardware">Truck inspection</option><option value="csOptions">Dispatch &amp; playback</option>
      <option value="csNavigation">Route &amp; obstacles</option><option value="frameChecks">Checks &amp; source</option>
@@ -175,7 +175,7 @@ export function reachedTrigger(f, trigger) {
   if (trigger === 'Docked') return f.state === 'docked';
   if (trigger === 'Loading') return f.state === 'loading';
   if (trigger === 'Unloading') return f.state === 'tip';
-  if (trigger === 'Workshop return') return f.state === 'complete';
+  if (trigger === 'Workshop return') return f.state === 'complete' || f.state === 'offDuty';
   if (trigger === 'Reroute') return f.rerouted;
   if (trigger === 'No route') return f.control.obs.noRoute;
   if (trigger === 'Arrival')
@@ -206,8 +206,10 @@ function routePanel(f) {
             ? 'Rim bypass'
             : edge.from === 'load'
               ? 'Loaded climb'
-              : edge.from === 'dump'
-                ? 'Return to workshop'
+              : ['dump', 'plant', 'merge', 'yard'].includes(edge.from)
+                ? f.target === 'start'
+                  ? 'Return to workshop'
+                  : 'Return to excavation'
                 : edge.to === 'load'
                   ? 'Spiral descent'
                   : 'South haul road';
@@ -275,6 +277,7 @@ export function drawPage(a, fleet, f, prev, paused, review, test, key, pending) 
   $('csTruck').disabled = test;
   $('labBadge').hidden = !test;
   $('csExit').hidden = !test;
+  $('sampleMine').hidden = !test;
   $('csBack').disabled = !prev;
   $('csNow').disabled = !review;
   $('csSeek').max = a.frames.length - 1;

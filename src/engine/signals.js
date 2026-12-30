@@ -24,8 +24,8 @@ export function measure(a, time) {
   const values = {
     gpsLat: c.obs.gps.lat,
     gpsLon: c.obs.gps.lon,
-    goalLat: destinations[goal].lat,
-    goalLon: destinations[goal].lon,
+    goalLat: (t.parkFix || destinations[goal]).lat,
+    goalLon: (t.parkFix || destinations[goal]).lon,
     speedRef: c.target * 0.36,
     steerRef: (c.steer * 180) / Math.PI,
     throttle: c.throttle,

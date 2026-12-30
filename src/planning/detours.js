@@ -17,7 +17,7 @@ export function setDetour(fleet, a) {
   t.roadHold = '';
   t.southAvailable = false;
   t.detourChanged = false;
-  t.approachBlocked = fleet.rocks.includes('start');
+  t.approachBlocked = fleet.rocks.includes(edge?.from === 'yard' ? 'short' : 'start');
   if (!edge || t.parked) return;
   // The short straight is sensor-triggered. An operator-reported bypass
   // obstruction makes the parallel South bay the remaining escape road.
@@ -25,7 +25,7 @@ export function setDetour(fleet, a) {
     const south = spurs[0];
     t.southAvailable = free(fleet, south);
   }
-  const base = edge.base || edge;
+  const base = edge.base || edge.yardBase || edge;
   // Single-lane sites have no parallel exit. Allow a visible obstruction
   // to trigger braking first, then mark the route unavailable after the dwell.
   // The map also supplies a stopping margin on a blind approach.
@@ -39,6 +39,9 @@ export function setDetour(fleet, a) {
     'bend',
     'return',
     'yard',
+    'plantIn',
+    'plantOut',
+    'short',
   ]) {
     const site = sites[id];
     if (!fleet.rocks.includes(id)) continue;

@@ -1,25 +1,29 @@
-# A short presentation for faculty
+# A short classroom demonstration
 
-Start in **Control system** with **HT-01** selected. Pause before explaining each number. The examples use a separate truck with the same profile, controller and sensor model. **Return to fleet** restores the original shift.
+## Show the job first
 
-## 1. Why did it brake?
+In **Mine view**, choose **Pit overview → Loading cycle**. The selected model runs a separate loading scenario so the fleet keeps its original position. Show the bucket depositing ore and the measured payload increasing. Click **See X-ray** to move inside the truck. The brakes hold it still while the load cells register each bucket.
 
-Select **Trace an example → Rock ahead · braking** and click **Play trace**.
+## Show why HT-01 brakes
 
-> The LiDAR measured a rock 20.43 metres ahead. Perception checked that the obstruction was on our route. The path planner requested a hold. The motion planner set the target speed to zero. The truck was still moving at 18.72 km/h, so the vehicle control unit requested full braking. In the next frame the encoder read 18.534 km/h. The controller uses that reading to decide how much braking is still needed.
+In **Control system**, select HT-01 before entering a scenario. If another example is active, use **Return to fleet** first. Choose **Rock ahead**. Leave the display on **X-ray**. The truck stays on screen as the signal travels through the connected modules.
 
-Choose **Actuators & motors**. Rotate the brake and select **Run 1 s · ¼×**. Watch the wheel slow down and the speed fall. **Back to #253** returns to the decision. Select **Feedback sensors** to compare frames 253 and 254. Use **Calculation** or **View code** if asked to justify a value.
+> LiDAR sees an object 20.43 metres ahead. The software compares this return with the expected road boundary and checks that the object lies on our path. It is within the 20.60 metre stop threshold, so the planner asks for zero speed. The controller cuts power and commands full braking. At 120 bar, the simulated truck slows from 18.72 to 18.534 kilometres per hour in one control interval. The next encoder reading confirms that change.
 
-## 2. How does the software move hardware?
+Click **Watch response** to see the wheels slow to a stop. **Back to start** restores the original reading. Click any module to see its inputs, result, calculation and source code. The coloured pulse is slowed for explanation. It does not measure bus latency.
 
-Select **Right turn → Motion planner**. Compare the waypoint direction with the truck heading. Then click **Next module** twice. Show how the motor shaft turns the pinion and the rack steers the wheels. Compare the requested angle with the applied one. Select **Accelerating → Actuators & motors** to show the traction motor, reduction drive and wheel instead.
+## Show steering and unloading
 
-## 3. Where does the material go?
+Choose **Right turn**. Compare the requested steering angle with the angle the wheel sensor reports. The steering servo needs time to move the rack. Try **Left turn** and compare the signs.
 
-Choose **Reverse into dumping bay**. Explain why rear clearance and distance to the unloading mark are different. Select **Raise the bed → Actuators & motors** to see oil flow, cylinder extension and bed angle. **Operator** shows the most recent messages and shift totals. The separate **Shift CSV** records movement, stops, tonnes delivered and completed trips.
+Choose **Reverse into dumping bay**, then **Play in mine**. The truck checks the space behind it and backs to the painted mark. Click **See X-ray** and choose **Raise the bed** to inspect the pump, valve and cylinders. Watch the bed angle change and the load leave the truck.
 
-## 4. Show the complete operation
+## Return to the shift
 
-Return to the fleet. Leave the destination unassigned for an automatic workshop → excavation → dumping bay → workshop cycle. Under **More tools → Dispatch & playback**, use **Run until** to stop at loading, reversing, docking, unloading or workshop return. On the main dashboard, use **Follow** or **Bay view**. **Shift schedule** shows queues and station reservations. A manual destination stays active until **Release**.
+1. Choose **Return to fleet → Mine view → Shift**. Point out HT-02 and HT-05 on the wash route. Change **Next load** to demonstrate a persistent assignment. **Destination → Send** is a manual order that waits for release.
+2. Show **Pit overview → Washing cycle** for a quick example. Watch the truck reverse, raise its bed and feed the wash plant. Explain that the model assumes a fixed dry-mass split. Raw feed equals clean coal plus rejects plus material still waiting.
+3. Choose **Return to fleet**, then **Follow** a truck. The empty truck goes straight back to excavation after unloading. The haul counter increments when the empty bed comes down.
+4. Choose **Shift → End shift**. Keep the simulation running and select **Workshop**. Trucks finish assignments and park. Release any manual holds and clear road obstructions. The simulated clock stops when the last truck is parked and processing finishes.
+5. Show **Operator → Shift CSV** for the totals. The live washery counters are available under **Shift** throughout the run.
 
-If asked about the limits, explain that the sensor values, machine responses and feedback all come from the simulator. The project shows how software controls a model. Field testing would require measured hardware data.
+All readings are produced by software. The feedback check compares consecutive simulated frames. Physical validation would require independent measurements from real equipment.

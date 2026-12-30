@@ -138,7 +138,7 @@ function drawDispatch() {
     opt.disabled = !!busy || closed;
   }
   if (select.value !== selected) select.value = selected;
-  select.disabled = locked || !!merging;
+  select.disabled = fleet.closing || locked || !!merging;
   $('sendTruck').hidden = locked;
   $('releaseTruck').hidden = !locked;
   $('releaseTruck').title = 'Release ' + a.p.id + ' to automatic hauling';
@@ -180,7 +180,77 @@ $('releaseTruck').onclick = () => {
 $('sendTruck').onclick = sendTruck;
 $('destination').onchange = (e) => chooseDestination(e.target.value);
 const metricList = ['speed', 'steer', 'payload', 'fuel'];
+let tourStart = null,
+  tourIndex = -1;
+const tourStops = ['', 'DEPOT', 'FACE', 'DRILL', 'RING', 'APRON', 'PLANT'];
+function closeDrawers() {
+  document.querySelector('main').removeAttribute('data-drawer');
+  for (const id of ['shiftOpen', 'fleetOpen']) $(id).setAttribute('aria-expanded', 'false');
+}
+function tour(t) {
+  if (tourStart === null || mode !== 'mine' || tab !== 'twin') return;
+  const index = Math.floor((t - tourStart) / 5900) % tourStops.length;
+  if (index !== tourIndex) {
+    tourIndex = index;
+    scene.inspectSite(tourStops[index]);
+  }
+}
+function displaySample() {
+  if (!savedFleet) return;
+  $('sampleName').textContent = $('labBadge').textContent;
+  view('follow');
+  pause(false);
+}
+$('backToShift').onclick = () => switchTab('twin');
+$('toLab').onclick = () => switchTab('control');
+$('sampleMine').onclick = displaySample;
+function selectSite(key) {
+  if (key === 'load' || key === 'dumpBay' || key === 'plant') {
+    startTest(key, true);
+    displaySample();
+    return;
+  }
+  tourStart = null;
+  tourIndex = -1;
+  if (mode !== 'mine') view('mine');
+  $('mineCamera').value = key;
+  if (key === 'TOUR') {
+    tourStart = performance.now();
+    tour(tourStart);
+  } else scene.inspectSite(key);
+}
 function setup() {
+  $('mineUnit').innerHTML = fleet.assets.map((a, i) => option(i, a.p.id)).join('');
+  $('mineUnit').onchange = (e) => select(+e.target.value);
+  $('mineCamera').onchange = (e) => selectSite(e.target.value);
+  $('mesh').addEventListener('dblclick', () => {
+    if (mode === 'mine') selectSite('');
+  });
+  const main = document.querySelector('main');
+  for (const [key, id, side] of [
+    ['fleet', 'fleetOpen', '.fleet'],
+    ['operations', 'shiftOpen', '.side'],
+  ]) {
+    $(id).onclick = () => {
+      const open = main.dataset.drawer !== key;
+      closeDrawers();
+      if (open) {
+        main.dataset.drawer = key;
+        $(id).setAttribute('aria-expanded', 'true');
+        drawAll();
+      }
+    };
+    const closer = document.createElement('button');
+    closer.className = 'closePanel prBtn';
+    closer.textContent = 'Close ×';
+    closer.onclick = closeDrawers;
+    document.querySelector(side).prepend(closer);
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeDrawers();
+  });
+  $('mesh').addEventListener('pointerdown', closeDrawers);
+
   scene = studio($('mesh'), fleet.assets, roadAt, {
     fleet,
     invalidate: () => (dirty = true),
@@ -264,6 +334,10 @@ function setup() {
   $('boot').remove();
 }
 function select(i) {
+  closeDrawers();
+  $('mineUnit').value = String(i);
+  tourStart = null;
+  $('mineCamera').value = '';
   reviewIndex = null;
   index = i;
   a = fleet.assets[i];
@@ -278,9 +352,11 @@ function select(i) {
   if (tab === 'data') makeRows();
   drawAll();
 }
-function switchTab(id) {
+function switchTab(id, keepTest = false) {
+  closeDrawers();
   if (id !== 'control') resetFlow();
-  if (id !== 'control' && savedFleet) leaveTest();
+  if (id !== 'control' && savedFleet && !keepTest) leaveTest();
+  $('twin').classList.toggle('labMine', id === 'twin' && !!savedFleet);
   reviewIndex = null;
   $('csCatch').value = '';
   const control = id === 'control';
@@ -296,7 +372,7 @@ function switchTab(id) {
   document.querySelector('main').hidden = control;
   $('control').hidden = !control;
   tab = id;
-  if (id === 'control') window.scrollTo(0, 0);
+  if (id === 'control' || id === 'twin') window.scrollTo(0, 0);
   document.querySelector('main').classList.toggle('dashboard', id === 'twin');
   all('.page').forEach((p) => (p.hidden = p.id !== id));
   all('nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
@@ -308,19 +384,31 @@ function switchTab(id) {
 }
 function view(m) {
   mode = m;
-  markers = true;
+  markers = m === 'truck';
+  tourStart = null;
+  $('mineCamera').value = '';
+  $('radarMap').hidden = m === 'truck';
+  $('stage').dataset.camera = m;
   hovered = '';
   scene.set(index, mode);
   all('.modes button').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
   $('stage').classList.toggle('underground', m !== 'truck');
   $('hint').hidden = m !== 'truck';
 
-  $('pinswitch').hidden = m === 'follow';
-  $('pinswitch').classList.remove('off');
-  switchTab('twin');
+  $('pinswitch').hidden = false;
+  $('pinswitch').classList.toggle('off', !markers);
+  switchTab('twin', !!savedFleet);
 }
 function pin(id) {
-  if (['APRON', 'DRILL', 'RING'].includes(id)) return scene.inspectSite(id);
+  if (savedFleet && tab === 'twin') {
+    if (channel(id)) {
+      pinned = id;
+      dirty = true;
+    }
+    return;
+  }
+  if (['APRON', 'PLANT', 'DRILL', 'RING', 'FACE', 'DEPOT'].includes(id))
+    return selectSite($('mineCamera').value === id ? '' : id);
   if (Object.hasOwn(stations, id)) {
     const issue = destinationIssue(a, stations[id]);
     if (issue) return notify(issue);
@@ -347,7 +435,7 @@ function hover(id, e) {
 }
 function tipData(id) {
   if (id.startsWith('truck')) {
-    const b = fleet.assets[Number(id[5])];
+    const b = savedFleet ? a : fleet.assets[Number(id[5])];
     return [
       b.p.id + ' · ' + state(b),
       value('speed', b.values, b),
@@ -435,7 +523,7 @@ function tooltip() {
 function drawScene() {
   if (tab !== 'twin') return;
   anchors = scene
-    .draw()
+    .draw(markers, savedFleet ? fleet : null)
     .filter(
       (p) =>
         p.visible &&
@@ -445,8 +533,15 @@ function drawScene() {
         p.y < $('stage').clientHeight,
     );
   const used = new Set();
-  if (markers)
+  if (markers || mode === 'mine')
     for (const pt of anchors) {
+      if (
+        !markers &&
+        !['START', 'PLANT', 'LOAD', 'DUMP', 'DRILL', 'RING', 'truck' + index].includes(pt.id) &&
+        !pt.id.startsWith('rock-')
+      )
+        continue;
+      if (!markers && $('mineCamera').value && !pt.id.startsWith('rock-')) continue;
       const { id, x, y } = pt;
       let el = $('p-' + id);
       if (!el) {
@@ -459,7 +554,7 @@ function drawScene() {
         el.onclick = () => (id.startsWith('rock-') ? $('rock').click() : pin(id));
         $('pins').append(el);
       }
-      if (['APRON', 'DRILL', 'RING'].includes(id)) {
+      if (['APRON', 'PLANT', 'DRILL', 'RING'].includes(id)) {
         el.textContent = pt.label;
         el.setAttribute('aria-label', pt.label);
         el.title = pt.label.includes('OVERVIEW')
@@ -527,7 +622,8 @@ function drawController() {
   const btn = $('parkTruck');
   const locked = !!(a.pending || a.mission || a.request);
   btn.hidden = !!(a.mission || a.pending) && tab === 'twin';
-  btn.disabled = !locked && !!(t.leaving || t.mergeWait || t.route.some((e) => e.pass));
+  btn.disabled =
+    !locked && !!(fleet.closing || t.leaving || t.mergeWait || t.route.some((e) => e.pass));
   const label = locked
     ? 'Release ' + a.p.id
     : t.leaving
@@ -575,10 +671,12 @@ function drawFleet() {
     el.querySelector('.bar b').style.width = b.values.util + '%';
   });
   map($('mini'), fleet, index);
+  if (tab === 'twin') map($('insetMap'), fleet, index);
 }
 function routeLabel(asset) {
   const { pending, mission, arrival, request } = asset;
   const t = asset.run.truck;
+  if (t.state === 'offDuty') return 'Workshop · Off shift' + (t.stand ? ' · Stand ' + t.stand : '');
   if (t.depotHold) return 'Workshop · Awaiting release';
   if (t.staged && fleet.dispatchHeld) return 'Workshop · Dispatch held';
   if (t.staged)
@@ -601,6 +699,18 @@ function routeLabel(asset) {
   return (mission || request ? 'Assigned · ' : 'Auto · ') + dest + distance;
 }
 function drawTwin() {
+  const shown = $('mineCamera').value;
+  const activePlant =
+    mode === 'mine'
+      ? shown === 'PLANT' || (shown === 'TOUR' && tourStops[tourIndex] === 'PLANT')
+      : mode === 'follow' &&
+        ((savedFleet && fleet.plant.rate > 0) ||
+          (a.run.truck.target === 'plant' &&
+            (a.run.truck.dock || a.run.truck.docked || savedFleet)) ||
+          (a.run.truck.route[0]?.from === 'plant' && a.run.truck.s < 130));
+  $('washReadout').hidden = !activePlant;
+  $('metrics').hidden = !!activePlant;
+
   $('sub').textContent =
     mode === 'truck' ? a.p.name + '  ·  ' + a.p.cap + ' t capacity' : routeLabel(a);
   $('state').textContent = state(a);
@@ -720,6 +830,15 @@ function drawAll() {
     return;
   }
   drawOperator(fleet);
+  if (savedFleet && tab === 'twin') {
+    $('time').textContent = clock(fleet.time);
+    $('unit').textContent = a.p.id;
+    map($('insetMap'), fleet, index);
+    drawShift(fleet, a);
+    if (dirty) drawScene();
+    drawTwin();
+    return;
+  }
   drawFleet();
   drawShift(fleet, a);
   drawController();
@@ -743,7 +862,10 @@ document.addEventListener('click', (e) => {
   }
   if (d.mode) view(d.mode);
   if (d.channel || el.closest('tr[data-channel]')) pin(el.closest('tr').dataset.channel);
-  if (d.metric) pin(d.metric);
+  if (d.metric) {
+    pin(d.metric);
+    if (!savedFleet && mode !== 'truck') $('shiftOpen').click();
+  }
   if (d.probe) {
     pinned = d.probe;
     drawCare();
@@ -767,6 +889,7 @@ installRoadEditor(
 $('search').oninput = $('group').onchange = makeRows;
 $('table').onscroll = drawRows;
 function pause(value) {
+  if (fleet.completedAt !== null) value = true;
   if (!value) reviewIndex = null;
   paused = value;
   dirty = true;
@@ -774,7 +897,8 @@ function pause(value) {
   $('pause').innerHTML = icon(paused ? 'play' : 'pause');
   $('pause').setAttribute('aria-label', paused ? 'Resume simulation' : 'Pause simulation');
   $('stream').classList.toggle('paused', paused);
-  $('live').textContent = paused ? 'PAUSED' : 'SIM LIVE';
+  $('live').textContent =
+    fleet.completedAt !== null ? 'SHIFT DONE' : paused ? 'PAUSED' : 'SIM LIVE';
   drawAll();
 }
 $('pause').onclick = () => pause(!paused);
@@ -796,7 +920,7 @@ $('export').onclick = () => {
 };
 $('out').onclick = () => scene.scale(1.14);
 $('in').onclick = () => scene.scale(0.87);
-$('reset').onclick = () => scene.reset();
+$('reset').onclick = () => (mode === 'mine' ? selectSite('') : scene.reset());
 $('flip').onclick = () => scene.rotate();
 $('pinswitch').onclick = () => {
   markers = !markers;
@@ -819,7 +943,7 @@ function resize() {
 window.onresize = resize;
 // The junction test has its own asset and clock, using precisely the same
 // advance(), sensor models, route graph and vehicle actuator path.
-function startTest(example) {
+function startTest(example, openingMine = false) {
   if (!example) return;
   if (!savedFleet) savedFleet = { fleet, index, paused, rate, inputTick };
   const [scenario, trigger] = {
@@ -828,6 +952,7 @@ function startTest(example) {
     rock: ['rock', 'Brake'],
     detour: ['rock', 'Reroute'],
     open: ['open', 'Accelerate'],
+    plant: ['plant', 'Reversing'],
     dumpBay: ['dumpBay', 'Reversing'],
     tip: ['dumpBay', 'Half lift'],
     load: ['load', 'Loading'],
@@ -855,7 +980,7 @@ function startTest(example) {
   }
   showTool('');
   resetFlow();
-  pause(true);
+  if (!openingMine) pause(true);
   $('labBadge').textContent =
     'Test · ' + $('csTest').querySelector('option[value="' + example + '"]').textContent;
 }
@@ -874,6 +999,9 @@ function leaveTest() {
   inputTick = original.inputTick;
   reviewIndex = null;
   $('csCatch').value = '';
+  scene.set(index, mode);
+  $('unit').textContent = a.p.id;
+  $('twin').classList.remove('labMine');
   pause(original.paused);
 }
 function seek(i) {
@@ -940,6 +1068,7 @@ let last = 0,
   paint = 0,
   render = 0;
 function tick(t) {
+  tour(t);
   const elapsed = last ? Math.min(0.4, (t - last) / 1000) : 0;
   last = t;
   if (paused) buffer = 0;
@@ -950,6 +1079,11 @@ function tick(t) {
     while (buffer >= 1 && performance.now() < deadline) {
       advance(fleet);
       buffer--;
+      if (fleet.completedAt !== null) {
+        pause(true);
+        dirty = true;
+        break;
+      }
       if (tab === 'control' && reachedTrigger(a.frames.at(-1), $('csCatch').value)) {
         $('csCatch').value = '';
         pause(true);

@@ -77,9 +77,9 @@ export function drawOperator(f) {
     count +
     ' unacknowledged';
   $('opStats').innerHTML = [
-    ['Ore dumped', n(f.dumped) + ' t'],
+    ['Coal unloaded', n(f.dumped) + ' t'],
     ['Unloads', assets.reduce((m, a) => m + a.shift.deliveries, 0)],
-    ['Round trips', assets.reduce((m, a) => m + a.trips, 0)],
+    ['Hauls', assets.reduce((m, a) => m + a.trips, 0)],
     ['Reversing', n(assets.reduce((m, a) => m + a.shift.reverse, 0)) + ' m'],
     ['Overlaps', f.contacts],
   ]
@@ -87,7 +87,7 @@ export function drawOperator(f) {
     .join('');
   $('opFleet').innerHTML =
     '<table><thead><tr>' +
-    ['Truck', 'Status', 'Cycles', 'Drops', 'Delivered', 'Distance', 'Reverse', 'Stopped', 'Review¹']
+    ['Truck', 'Status', 'Hauls', 'Drops', 'Delivered', 'Distance', 'Reverse', 'Stopped', 'Review¹']
       .map((x) => '<th>' + x + '</th>')
       .join('') +
     '</tr></thead><tbody>' +

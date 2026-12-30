@@ -228,7 +228,7 @@ test('Sending and releasing the unloading stop during tipping never interrupts t
   releaseDestination(a);
   assert.equal(t.state, 'tip');
   run(f, 8);
-  assert.equal(t.target, 'start');
+  assert.equal(t.target, 'load');
   assert.equal(t.bed, 0);
   assert.ok(a.delivered > 0);
 });

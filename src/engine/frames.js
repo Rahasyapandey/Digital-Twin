@@ -1,3 +1,4 @@
+import { stops } from '../world/route-map.js';
 import { ahead } from '../control/guidance.js';
 import {
   steeringRatio,
@@ -78,15 +79,17 @@ export function validateFrame(f, previous) {
   const preview = c.holding ? 0 : 32 + o.speed * 0.14;
   const point = c.holding ? o : path.length ? ahead({ s: f.progress, route: path }, preview) : null;
   const docking = c.dock;
+  const mark = stops[f.target] || stops.dump;
   const expectedDistance = docking
-    ? Math.max(0, c.gear === 'R' ? o.y - 32 * Math.sin(o.yaw) - 1158 : 1240 - o.y)
+    ? Math.max(0, c.gear === 'R' ? o.y - 32 * Math.sin(o.yaw) - (mark.y - 32) : mark.y + 50 - o.y)
     : 0;
   const control = docking
-    ? f.target === 'dump' &&
+    ? ['dump', 'plant'].includes(f.target) &&
+      near(docking.lateral, o.x - mark.x) &&
       !path.length &&
       near(c.steer, 0) &&
       c.gear === { approach: 'D', select: 'N', reverse: 'R' }[docking.phase] &&
-      near(docking.referenceGap, o.y - 32 * Math.sin(o.yaw) - 1152) &&
+      near(docking.referenceGap, o.y - 32 * Math.sin(o.yaw) - (mark.y - 38)) &&
       near(docking.rear, scan.central.rear * 10) &&
       near(c.remaining, expectedDistance) &&
       near(

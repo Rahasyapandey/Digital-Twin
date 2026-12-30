@@ -75,7 +75,8 @@ export function drawRoute(canvas, f) {
     [0, true, 'Workshop', -12],
 
     [3, false, 'Excavation', 14],
-    [4, false, 'Dumping bay', -13],
+    [6, false, 'Dumping bay', -13],
+    [7, false, 'Wash plant', 16],
   ]) {
     const p = edges[idx].pts.at(first ? 0 : -1);
     dot(p, 4, '#0c151f');

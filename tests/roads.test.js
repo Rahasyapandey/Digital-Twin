@@ -29,19 +29,19 @@ function until(f, test, limit = 34000) {
   assert.fail('Condition not reached in ' + limit + ' frames');
 }
 
-test('All 18 map sites can coexist and clear separately. Range sensors take the closest hit.', () => {
+test('All 21 map sites can coexist and clear separately. Range sensors take the closest hit.', () => {
   const ids = Object.keys(sites);
-  assert.equal(ids.length, 18);
+  assert.equal(ids.length, 21);
   const f = scenario(...ids);
   advance(f);
   const frame = f.assets[0].frames[0];
-  assert.equal(frame.rocks.length, 18);
+  assert.equal(frame.rocks.length, 21);
   assert.equal(frame.control.obs.obstacle, true);
   assert.equal(frame.after.speed, 0);
   assert.match(frameCsv([frame]), /main\|bypass/);
   for (const id of ids) assert.equal(toggleSite(f, id), '');
   assert.equal(f.points.length, 0);
-  assert.equal(frame.rocks.length, 18);
+  assert.equal(frame.rocks.length, 21);
   assert.equal(toggleSite(f, 'unknown'), 'Unknown road section');
   until(f, (r) => r.after.speed > 0, 3);
   for (const points of [
@@ -84,7 +84,7 @@ test('Truck physically traverses and releases all four bay roads in a single cyc
         testInvalid = false;
       }
     }
-    return r.state === 'complete';
+    return a.trips > 0 && r.targetAfter === 'load';
   });
   assert.deepEqual([...visited], ['South', 'East', 'West', 'North']);
   for (const e of spurs) assert.equal(bayOwner(f, e), undefined);

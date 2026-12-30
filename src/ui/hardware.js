@@ -72,7 +72,7 @@ export function hardwareMarkup() {
  <div class="mhTitle"><span id="mhRef"></span><span id="mhPhase"></span></div>
  <h2 id="mhTitle"></h2>
  <div class="mhSteps">${[0, 1, 2, 3].map((i) => '<div class="mhStep"><i>' + (i + 1) + '</i><div><span id="mhStep' + i + '"></span><b id="mhVal' + i + '"></b></div><p id="mhText' + i + '"></p></div>').join('')}</div>
- <button class="csBtn" id="mhRun">Simulate this part →</button><button class="mhSource" id="mhSource">${icon('control')} View code and frame data ${icon('arrow')}</button>
+ <button class="csBtn" id="mhRun">See inside truck →</button><button class="mhSource" id="mhSource">${icon('control')} View code and frame data ${icon('arrow')}</button>
 </section>
 </div>
 <div class="mhBottom">

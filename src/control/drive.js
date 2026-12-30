@@ -67,7 +67,7 @@ export function drive(t, dt, autoRoute, note, rescan) {
       t.v = 0;
       t.wait = 0;
       note(station[t.target] + ' reached');
-      if (t.target === 'dump' && t.cargo > 0) enterDumpBay(t);
+      if (['dump', 'plant'].includes(t.target) && t.cargo > 0) enterDumpBay(t);
       else park(t, dt, note);
     }
   }

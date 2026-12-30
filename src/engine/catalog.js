@@ -156,11 +156,16 @@ export const phase = {
   tip: 'Unloading',
   lower: 'Lowering bed',
   complete: 'Returned',
+  offDuty: 'Off shift',
 };
 export const locations = {
   start: 'Workshop',
+  merge: 'Return junction',
+  A: 'Rim entry',
+  B: 'Rim exit',
   load: 'Excavation',
   dump: 'Dumping bay',
+  plant: 'Coal wash plant',
   north: 'North bay',
   east: 'East bay',
   south: 'South bay',

@@ -30,6 +30,12 @@ export function software(canvas) {
       const geo = obj.geometry,
         attr = geo.attributes.position;
       if (!attr) return;
+      // Textured equipment plates remain legible on the CPU renderer.
+      const label = obj.userData.signCanvas;
+      if (label && !obj.userData.signPixels)
+        obj.userData.signPixels = new Uint32Array(
+          label.getContext('2d').getImageData(0, 0, label.width, label.height).data.buffer,
+        );
       const vert = attr.array,
         colors = geo.attributes.color?.array;
       const def =
@@ -87,6 +93,14 @@ export function software(canvas) {
         const rgb = colors ? new T.Color().fromArray(colors, idx).convertLinearToSRGB() : def;
         const ch = (v) => Math.min(255, Math.max(0, v * br * 255)) | 0;
         const packed = 0xff000000 | ch(rgb.r) | (ch(rgb.g) << 8) | (ch(rgb.b) << 16);
+        let uv;
+        if (label) {
+          const coords = geo.attributes.uv;
+          uv = [0, 1, 2].map((k) => {
+            const j = geo.index ? geo.index.array[i + k] : i + k;
+            return [coords.getX(j) * (label.width - 1), (1 - coords.getY(j)) * (label.height - 1)];
+          });
+        }
         for (let yy = top; yy <= bottom; yy++) {
           let a = ((lo - x) * by - (yy - y) * bx) / det,
             b = ((yy - y) * ax - (lo - x) * ay) / det;
@@ -96,7 +110,11 @@ export function software(canvas) {
               offset = yy * w + xx;
             if (z < depth[offset]) {
               depth[offset] = z;
-              pixels[offset] = packed;
+              if (uv) {
+                const tx = Math.round((1 - a - b) * uv[0][0] + a * uv[1][0] + b * uv[2][0]);
+                const ty = Math.round((1 - a - b) * uv[0][1] + a * uv[1][1] + b * uv[2][1]);
+                pixels[offset] = obj.userData.signPixels[ty * label.width + tx];
+              } else pixels[offset] = packed;
             }
           }
         }

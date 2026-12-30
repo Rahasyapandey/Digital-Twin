@@ -136,7 +136,8 @@ export function command(t, obs, dt, remaining, atStation = false) {
   const turn = Math.abs(steer) < 0.035 ? 'Straight' : steer < 0 ? 'Left' : 'Right';
   let reason,
     action = turn;
-  if (t.depotHold) reason = 'Holding until release';
+  if (t.state === 'offDuty') reason = 'Shift finished · parked at workshop';
+  else if (t.depotHold) reason = 'Holding until release';
   else if (t.staged) reason = 'Waiting for workshop dispatch';
   else if (t.state === 'held' || (t.parked && t.direct)) reason = 'Holding until release';
   else if (t.parked) reason = t.mergeWait ? 'Waiting for a merge gap' : 'Parked off the haul road';
@@ -144,10 +145,13 @@ export function command(t, obs, dt, remaining, atStation = false) {
     reason = t.route.length
       ? t.cargo
         ? 'Loading finished'
-        : 'Bed down · returning to workshop'
+        : t.target === 'start'
+          ? 'Bed down · returning to workshop'
+          : 'Bed down · returning to excavation'
       : {
           load: 'Excavation service',
           dump: 'Unloading at dumping bay',
+          plant: 'Unloading at coal wash plant',
           start: 'Haul cycle complete',
         }[t.target];
   else if (obs.noRoute) reason = t.roadHold || 'No open road ahead';
@@ -158,8 +162,9 @@ export function command(t, obs, dt, remaining, atStation = false) {
     reason = parking
       ? 'Stopping in ' + t.route[0].bay + ' bay'
       : 'Approaching ' +
-        ({ load: 'loader', dump: 'dumping bay', start: 'workshop' }[t.target] ||
-          t.route.at(-1)?.bay + ' bay');
+        ({ load: 'loader', dump: 'dumping bay', plant: 'coal wash plant', start: 'workshop' }[
+          t.target
+        ] || t.route.at(-1)?.bay + ' bay');
   else if (parking && t.s >= t.route[0].entry) reason = 'Pulling into ' + t.route[0].bay + ' bay';
   else if (t.leaving) reason = 'Rejoining haul road';
   else if (t.route[0]?.pass) reason = 'Passing via ' + t.route[0].pass + ' bay';

@@ -137,10 +137,12 @@ export function map(canvas, fleet, index) {
   }
   g.fillStyle = '#afbfcd';
   g.textAlign = 'center';
+  g.fillText('Wash', X(2360), Y(1430) + 9);
   g.fillText('Tip', X(2370), Y(1190) - 11);
   g.fillText('Dig', X(1130), Y(800) + 17);
   for (const [x, y] of [
     [2370, 1190],
+    [2535, 1430],
     [1130, 800],
   ])
     g.fillRect(X(x) - 3, Y(y) - 3, 6, 6);

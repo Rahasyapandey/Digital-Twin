@@ -14,8 +14,11 @@ const sections = [
   ['west', 'West climb', 4, 3589, 'West'],
   ['north', 'North rim', 4, 4892, 'North'],
   ['bend', 'Dumping bay approach', 4, 6210],
-  ['return', 'Return road', 5, 470],
-  ['yard', 'Yard approach', 5, 1950],
+  ['return', 'Bay exit', 8, 470],
+  ['plantIn', 'Wash plant approach', 7, 474],
+  ['plantOut', 'Wash plant exit', 9, 250],
+  ['short', 'Excavation return', 11, 190],
+  ['yard', 'Yard approach', 5, 745],
 ];
 export const sites = Object.fromEntries([
   ...sections.map(([id, label, index, s, alternate]) => {

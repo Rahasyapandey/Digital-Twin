@@ -2,7 +2,7 @@ import { southPass } from './detours.js';
 import { plan } from './shortest-path.js';
 import { edges } from '../world/route-map.js';
 
-// A and B are the only pair of nodes connected by two directed roads.
+// The rim junction has two parallel directed roads between A and B.
 export const branches = edges.filter((e) => e.from === 'A' && e.to === 'B');
 export function chooseBranch(mainClosed = false, bypassClosed = false) {
   const excluded = new Set();

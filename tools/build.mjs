@@ -39,7 +39,8 @@ const js = result.outputFiles[0].text.replaceAll('</script', '<\\/script');
 let css =
   (await readFile('src/ui/style.css', 'utf8')) +
   '\n' +
-  (await readFile('src/ui/signal.css', 'utf8'));
+  (await readFile('src/ui/signal.css', 'utf8')) +
+  (await readFile('src/ui/prism.css', 'utf8'));
 for (const w of [400, 500, 600, 700]) {
   const font = await readFile(
     'node_modules/@fontsource/inter/files/inter-latin-' + w + '-normal.woff2',

@@ -73,7 +73,7 @@ export function signalPath(f, next) {
         ? 'Main road'
         : route?.from === 'load'
           ? 'Pit ring'
-          : route?.from === 'dump'
+          : ['dump', 'plant', 'merge', 'yard'].includes(route?.from)
             ? 'Return road'
             : route?.to === 'load'
               ? 'Descent'
@@ -165,7 +165,7 @@ export function signalPath(f, next) {
     );
     push(
       'Route status',
-      'Hold at dumping bay',
+      f.target === 'plant' ? 'Hold at wash plant' : 'Hold at dumping bay',
       plan,
       'The route has ended. The truck stays at its unloading mark while the lift is active.',
       'No new route search occurs here. Travel resumes after the bed is seated and discharge is complete.',

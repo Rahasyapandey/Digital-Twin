@@ -1,3 +1,4 @@
+import { feedPlant } from './shift-cycle.js';
 // In-session operator records. The material balance is in tonnes, all clocks in simulated seconds.
 export function setupOperator(f) {
   f.dumped = 0;
@@ -62,6 +63,8 @@ export function recordStep(f, a, r, old) {
     : r.mechanism.hoist.permit
       ? Math.max(0, r.cargoBefore - r.after.cargo) * r.mechanism.capacity
       : 0;
+  const plant = r.target === 'plant';
+  if (plant) feedPlant(f, a, transfer);
   f.dumped += transfer;
   z.received += transfer;
   if (!t.ringNotified && t.route[0]?.from === 'load' && t.s > 1950) {
@@ -70,18 +73,20 @@ export function recordStep(f, a, r, old) {
   }
   if (r.bedBefore < 0.5 - 1e-8 && r.after.bed >= 0.5 - 1e-8 && r.mechanism.hoist.flow > 0)
     emit(f, a, r, 'Half lift · hydraulic feedback', 'ok');
-  if (transfer > 0 && r.cargoBefore === 1) emit(f, a, r, 'Ore flowing into bay');
+  if (transfer > 0 && r.cargoBefore === 1)
+    emit(f, a, r, plant ? 'Feed entering wash plant hopper' : 'Ore flowing into bay');
   if (a.departed === f.time) emit(f, a, r, 'Workshop dispatch released');
   if (old !== r.state || z.frames === 1) {
     const labels = {
-      dumpBay: 'Dumping bay reserved',
+      dumpBay: plant ? 'Wash plant reserved' : 'Dumping bay reserved',
       select: 'Stopped · selecting reverse',
-      reverse: 'Reversing to dumping bay',
+      reverse: plant ? 'Reversing to wash plant hopper' : 'Reversing to dumping bay',
       dumpHold: 'Hold · ' + c.reason,
       docked: 'Dock verified · hoist available',
       tip: 'Lift sequence started',
       lower: 'Ore received · lowering bed',
       complete: 'Truck returned to workshop',
+      offDuty: 'Off shift · parked at workshop',
       ready: 'Truck aligned beside drill pad',
       loading: 'Bucket loading started',
       held: 'Operator hold',
@@ -102,14 +107,20 @@ export function recordStep(f, a, r, old) {
             : 'info',
       );
 
-    if (old === 'loading' && r.state === 'drive') emit(f, a, r, 'Loaded · heading to dumping bay');
+    if (old === 'loading' && r.state === 'drive')
+      emit(
+        f,
+        a,
+        r,
+        t.target === 'plant' ? 'Loaded · heading to wash plant' : 'Loaded · heading to dumping bay',
+      );
   }
   if (c.action === 'Brake' && c.obs.obstacle && a.frames.at(-2)?.control.action !== 'Brake')
     emit(f, a, r, 'Obstacle detected · brake applied', 'warn');
 }
 export function shiftCsv(f) {
   const header =
-    'as_of_s,truck,cycles,bay_deliveries,received_t,distance_m,reverse_m,moving_s,stopped_s,braking_s,loading_s,frame_checks,review_frames,fleet_dumped_t';
+    'as_of_s,truck,cycles,bay_deliveries,received_t,distance_m,reverse_m,moving_s,stopped_s,braking_s,loading_s,frame_checks,review_frames,fleet_dumped_t,plant_feed_t,bay_t,plant_clean_fleet_t,plant_reject_fleet_t,plant_stock_fleet_t';
   return [
     header,
     ...f.assets.map((a) => {
@@ -129,6 +140,11 @@ export function shiftCsv(f) {
         z.frames,
         z.reviews,
         f.dumped,
+        a.atPlant,
+        z.received - a.atPlant,
+        f.plant.clean,
+        f.plant.reject,
+        f.plant.stock,
       ]
         .map((v) => (typeof v === 'number' ? +v.toFixed(6) : v))
         .join(',');

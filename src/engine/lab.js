@@ -13,14 +13,15 @@ export function startLab(roadAt, p, scenario) {
     none: ['main', 'bypass', 'southBay'],
     tour: ['main', 'bypass', 'east', 'north', 'west'],
     dumpBay: [],
+    plant: [],
     tip: [],
     load: [],
     bend: [],
   };
   if (!Object.hasOwn(sites, scenario)) throw new Error('Unknown test');
-  if (scenario === 'tip' || scenario === 'load' || scenario === 'dumpBay') {
+  if (scenario === 'tip' || scenario === 'load' || scenario === 'dumpBay' || scenario === 'plant') {
     const tip = scenario !== 'load',
-      edge = edges[tip ? 4 : 3];
+      edge = edges.find((e) => e.to === (scenario === 'plant' ? 'plant' : tip ? 'dump' : 'load'));
     Object.assign(t, {
       route: [],
       s: 0,
@@ -32,7 +33,10 @@ export function startLab(roadAt, p, scenario) {
       nextScan: 0,
     });
   }
-  if (scenario === 'dumpBay') enterDumpBay(t);
+  if (scenario === 'dumpBay' || scenario === 'plant') {
+    f.assets[0].outlet = t.outlet = t.target;
+    enterDumpBay(t);
+  }
   if (scenario === 'bend') {
     const e = edges[3];
     Object.assign(t, { route: [e], s: 40, pose: sample(e, 40), nextScan: 0 });

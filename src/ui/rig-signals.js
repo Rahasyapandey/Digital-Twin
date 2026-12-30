@@ -329,7 +329,7 @@ export function chain(key, f) {
         !on ? 'Standby' : d?.blocked ? 'Hold' : p.docked ? 'Docked' : 'Granted',
         on ? gap + ' to mark · ' + n((o.x - 2370) / 10, 3) + ' m lateral' : 'Awaiting bay approach',
         !on
-          ? 'Select Trace an example → Reverse into dumping bay to start a loaded truck at the bay.'
+          ? 'Select Try a scenario → Reverse into dumping bay to start a loaded truck at the bay.'
           : d?.blocked ||
               'The platform must be reserved. Lateral error must be below 0.50 m and heading error below 4°. The rear reference stops 0.60 m from the target centre.',
         'Gear selection',

@@ -1,7 +1,7 @@
 import { slotPitch, sample, edges } from '../world/route-map.js';
 export const headway = 9,
   serviceSeconds = 6;
-export const stations = ['load', 'dump', 'start'];
+export const stations = ['load', 'dump', 'plant', 'start', 'merge', 'A', 'B'];
 // Every truck starts empty, stopped on its own marked workshop pad.
 export function stage(a, fleet, first = false) {
   const t = a.run.truck;
@@ -24,7 +24,7 @@ export function updateSlots(fleet) {
 }
 export function schedule(fleet, log) {
   const front = fleet.line[0];
-  if (front) {
+  if (front && !fleet.closing) {
     const t = front.run.truck;
     if (
       !fleet.dispatchHeld &&
@@ -53,6 +53,8 @@ export function schedule(fleet, log) {
       const t = a.run.truck,
         e = t.route[0];
       if (
+        t.parked ||
+        t.state === 'offDuty' ||
         (e && e.from === key && t.s > 125) ||
         (e && e.from !== key && e.to !== key) ||
         (!e && t.target !== key)
@@ -63,6 +65,7 @@ export function schedule(fleet, log) {
     for (const asset of fleet.assets) {
       const t = asset.run.truck,
         e = t.route[0];
+      if (t.parked || t.state === 'offDuty' || t.staged) continue;
       if (!e && t.target === key) arrivals.push({ a: asset, d: 0 });
       else if (e?.to === key && e.len - t.s < 320 && !t.parked)
         arrivals.push({ a: asset, d: e.len - t.s });
@@ -75,8 +78,9 @@ export function schedule(fleet, log) {
       t.zone = key;
       if (a !== zone.owner) {
         t.yieldTo = zone.owner.p.id;
-        if (d < t.gap) {
-          t.gap = d;
+        const clearance = ['merge', 'A', 'B'].includes(key) ? 100 : 0;
+        if (d - clearance < t.gap) {
+          t.gap = Math.max(0, d - clearance);
           t.leader = t.yieldTo;
         }
       }

@@ -4,7 +4,7 @@ import { gpsFix } from '../sensors/gps.js';
 
 export const bayEdges = Object.fromEntries(spurs.map((e) => [e.bay.toLowerCase(), e]));
 export const destinations = Object.fromEntries([
-  ...['load', 'dump', 'start'].map((id) => {
+  ...['load', 'dump', 'plant', 'start'].map((id) => {
     const point = edges.find((e) => e.to === id).pts.at(-1);
     return [id, gpsFix(point)];
   }),
@@ -21,7 +21,8 @@ export function retarget(t, target) {
   const bay = bayEdges[target];
   let late = false;
   if (bay) {
-    late = edge === bay.base && t.s > bay.entry;
+    late =
+      (edge === bay.base && t.s > bay.entry) || (bay.base.to === 'split' && edge.from === 'split');
     t.route = edge === bay.base && !late ? [bay] : [edge, ...plan(edge.to, bay.from, closed), bay];
   } else {
     late = edge.to === target && t.target !== target && edge.len - t.s < (t.v * t.v) / 40;

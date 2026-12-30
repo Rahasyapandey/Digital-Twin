@@ -23,6 +23,7 @@ export function createRoadMask(createCanvas) {
     [925, 730, 414, 280, 60],
     [225, 1516, 908, 136, 22],
     [2306, 1060, 148, 259, 30],
+    [2472, 1310, 126, 245, 14],
   ]) {
     context.beginPath();
     context.roundRect(...bounds);

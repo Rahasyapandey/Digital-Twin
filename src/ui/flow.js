@@ -1,120 +1,76 @@
-import { createRig } from '../view/rigs.js';
-import { signalPath, labels } from './signal.js';
-import { currentPart } from './hardware.js';
+import { cutaway } from '../view/cutaway.js';
+import { signalPath } from './signal.js';
 import { icon } from './icons.js';
-import { chain, rigs } from './rig-signals.js';
+import { cutawayReadings } from './cutaway-readings.js';
 const $ = (id) => document.getElementById(id);
-const put = (id, text) => {
-  if ($(id).textContent !== text) $(id).textContent = text;
+const put = (id, value) => {
+  if ($(id).textContent !== value) $(id).textContent = value;
 };
-const views = {
-  truck: 'Full truck',
-  scan: 'Sensor array',
-  perception: 'Range returns',
-  route: 'Haul route',
-  motion: 'Steering target',
-  ecu: 'Control unit',
-  drive: 'Traction motor',
-  steering: 'Steering rack',
-  brakes: 'Disc brake',
-  encoder: 'Wheel encoder',
-  hoist: 'Hydraulic lift',
-  dock: 'Dumping bay',
-  engine: 'Auxiliary engine',
-};
+const names = [
+  'Sensor input',
+  'Perception',
+  'Path planner',
+  'Motion planner',
+  'Control unit',
+  'Actuator',
+  'Feedback',
+];
 const icons = ['signal', 'focus', 'map', 'navigate', 'control', 'wrench', 'activity'];
-const hardware = {
-  steer: 'steering',
-  drive: 'drive',
-  brake: 'brakes',
-  pump: 'hoist',
-  valve: 'hoist',
-  lift: 'hoist',
-  bed: 'hoist',
-  wheel: 'encoder',
-  engine: 'engine',
-  gps: 'scan',
-  imu: 'motion',
-  lidar: 'scan',
-  radar: 'scan',
-  perception: 'perception',
-  controller: 'ecu',
-  chassis: 'truck',
-  payload: 'truck',
-};
-const details = {
-  encoder: 4,
-  drive: 2,
-  brakes: 2,
-  hoist: 3,
-  engine: 1,
-  steering: 2,
-  dock: 1,
-  scan: 1,
-};
-const stageOf = { truck: 0, perception: 1, route: 2, motion: 3, ecu: 4, encoder: 6 };
-let playback = null,
-  back = null;
-function stopMotion(clear = false) {
-  if (playback) clearInterval(playback.timer);
-  playback = null;
-  if (clear) back = null;
-}
-let rendering,
-  stage = 0,
-  pinned = '',
-  timer = null,
-  trace,
+let display,
+  renderer,
   frame,
+  trace,
   repaint,
-  manualIndex;
+  layer = 'glass',
+  detail = -1,
+  job,
+  origin,
+  epoch = 0,
+  stage = -1;
 export function flowMarkup() {
-  return `<div class="signalDesk">
- <div class="signalLeft">
- <section class="panel signalScene">
- <div class="sceneTop"><div><small id="sceneKicker"></small><h2 id="partTitle"></h2><span id="sampleTag"></span></div>
- <select id="sceneSelect" aria-label="Choose the 3D model"><option value="">Auto view</option>${Object.entries(
-   views,
- )
-   .map(([k, v]) => '<option value="' + k + '">' + v + '</option>')
-   .join('')}</select></div>
- <div id="modelSpace"><canvas id="signalModel" aria-label="3D hardware view. Drag to orbit or scroll to zoom."></canvas></div>
- <div class="sceneBottom"><span id="spaceLegend"></span><div class="sceneButtons"><button id="watchResponse" hidden></button><div class="orbitTools"><button id="viewMinus" aria-label="Zoom out">${icon('minus')}</button><button id="viewPlus" aria-label="Zoom in">${icon('plus')}</button><button id="viewReset" title="Reset camera" aria-label="Reset camera">${icon('restart')}</button></div></div></div>
- </section>
- <section class="panel signalRead">
- <div class="signalHead"><h2 id="moduleTitle"></h2><button id="moduleCode" title="View source and captured readings">${icon('control')} View code</button></div>
- <div class="handoff"><div><small id="inputLabel"></small><strong id="inputValue"></strong></div><i>${icon('arrow')}</i><div><small id="outputLabel"></small><strong id="outputValue"></strong></div></div>
- <p id="moduleWhy"></p>
- <details id="moduleDetail"><summary>Calculation</summary><p id="moduleMath"></p></details>
- </section></div>
- <aside class="panel signalChain">
- <div class="signalHead"><h2>Signal path</h2><span id="frameRef"></span></div>
- <div id="signalStages">${labels.map((text, i) => '<button data-step="' + i + '"><i>' + icon(icons[i]) + '</i><span><b>' + text + '</b><small id="pass' + i + '"></small></span>' + icon('next') + '</button>').join('')}</div>
- <div id="signalActions">
- <button class="csBtn" id="tracePlay" title="Follow this frame through each module">${icon('play')} Play trace</button>
- <button class="csBtn csAccent" id="traceNext">Next module ${icon('arrow')}</button>
+  return `<section class="labSurface">
+ <div class="glassSpace">
+ <canvas id="signalModel" aria-label="3D truck. Drag to rotate and scroll to zoom."></canvas>
+ <canvas id="signalGlass"></canvas>
+ <div class="layers">${[
+   ['glass', 'X-ray'],
+   ['parts', 'Internal'],
+   ['solid', 'Solid'],
+ ]
+   .map(
+     ([key, name]) =>
+       '<button data-layer="' +
+       key +
+       '" aria-pressed="' +
+       (key === layer) +
+       '">' +
+       name +
+       '</button>',
+   )
+   .join('')}</div>
+ ${[0, 4, 5, 6].map((i, k) => `<button class="hudTag tag${k}" data-anchor="${i}" data-module="${i}"><span>${icon(icons[i])}<b id="tagName${k}"></b></span><strong id="tagOut${k}"></strong></button>`).join('')}
+ <div class="glassZoom"><button title="Zoom in" id="viewPlus">${icon('plus')}</button><button title="Reset 3D view" id="viewReset">${icon('rotate')}</button><button title="Zoom out" id="viewMinus">${icon('minus')}</button></div>
+ <div id="transfer"><b id="pulsePart"></b><span id="pulseText"></span></div>
+ <small class="labCaption">Drag to rotate &nbsp; · &nbsp; Slowed signal &nbsp; · &nbsp; Compressed range</small>
  </div>
- </aside></div>`;
+ <div class="reasonBand"><div class="senseText"><h2 id="whyTitle"></h2><span id="whyText"></span></div>
+ <button class="prBtn" id="quickRock">${icon('rock')} Rock ahead</button>
+ <button class="prBtn gold" id="watchResponse">Freeze signal</button>
+ </div>
+ <div id="loopStrip">${names.map((name, i) => `<button data-module="${i}" aria-expanded="false"><span>${icon(icons[i])}</span><b>${name}</b><small id="flowVal${i}"></small></button>`).join('')}<div class="returnWire"><span id="checkText"></span></div></div>
+ <div class="equations" hidden id="equations"><div><span id="proofTitle"></span><strong id="equation"></strong><p id="explanation"></p><p id="calculation"></p></div><button id="moduleCode" class="prBtn">View code ${icon('out')}</button><button class="prBtn" id="proofClose" aria-label="Close details">×</button></div>
+ </section>`;
 }
-function stop() {
-  if (timer !== null) clearInterval(timer);
-  timer = null;
-  if ($('tracePlay')) $('tracePlay').innerHTML = icon('play') + ' Play trace';
+function stop(clear = false) {
+  if (job) clearInterval(job.timer);
+  job = null;
+  if (clear) origin = null;
 }
-function automatic() {
-  pinned = '';
-  manualIndex = undefined;
-  $('sceneSelect').value = '';
-}
-export function resetFlow(trigger) {
-  stopMotion(true);
-  stop();
-  automatic();
-  stage = 0;
-  if (trigger === 'Reversing' || trigger === 'Docked') stage = 2;
-  else if (trigger && /^(Half|Hoist|Bed|Ore|Accelerate|Unloading|Brake)/.test(trigger)) stage = 5;
-  else if (['Left', 'Right', 'Straight'].includes(trigger)) stage = 3;
-  if ($('moduleDetail')) $('moduleDetail').open = false;
+export function resetFlow() {
+  stop(true);
+  epoch = performance.now();
+  detail = -1;
+  if ($('equations')) $('equations').hidden = true;
 }
 export function showTool(id) {
   const panel = $('inspectTools');
@@ -134,113 +90,70 @@ export function showTool(id) {
   repaint?.();
   panel.scrollIntoView({ block: 'start' });
 }
-function pinView(key, item) {
-  pinned = key;
-  manualIndex = item;
-  $('sceneSelect').value = key;
+// The moving light explains the data flow. Only solver ticks change the truck.
+function transfer() {
+  if (!trace) return;
+  const i = Math.max(0, stage);
+  const incoming = i === 0 ? display.tags[0][0] : display.vals[i - 1];
+  const outgoing =
+    i === 7
+      ? trace.match === null
+        ? 'Next reading pending'
+        : trace.match
+          ? 'Next reading matches'
+          : 'Reading mismatch'
+      : display.vals[i];
+  put('pulsePart', names[i] || 'Next cycle');
+  put('pulseText', incoming + ' → ' + outgoing);
+  $('transfer').dataset.kind = i < 4 ? 'data' : i < 6 ? 'command' : 'measured';
+}
+function details() {
+  $('equations').hidden = detail < 0;
+  document
+    .querySelectorAll('#loopStrip button')
+    .forEach((b, i) => b.setAttribute('aria-expanded', String(detail === i)));
+  if (detail < 0) return;
+  const r = trace.rows[detail];
+  put('proofTitle', trace.id + '   /   ' + r.name);
+  put(
+    'equation',
+    r.input.label + '   ' + r.input.value + '   →   ' + r.output.label + '   ' + r.output.value,
+  );
+  put('explanation', r.why);
+  put('calculation', r.math);
 }
 export function bindFlow({ pauseFrame, refresh, viewCode, verify, next, rewind }) {
   repaint = refresh;
-  function select(i) {
-    stopMotion();
-    stop();
-    automatic();
-    stage = i;
-    pauseFrame();
-  }
-  // Step the isolated example through actual 60 Hz frames. Never rotate a
-  // mechanism with an independent animation clock or advance the user's fleet.
-  $('watchResponse').onclick = () => {
-    if (playback) {
-      stopMotion();
-      refresh();
-      return;
-    }
-    if (back) {
-      const start = back;
-      back = null;
-      rewind(start);
-      return;
-    }
-    stop();
-    back = frame;
-    const job = { expected: frame, key: pinned || trace.rows[stage].view };
-    playback = job;
-    job.timer = setInterval(() => {
-      if ($('control').hidden || playback !== job || frame !== job.expected) {
-        stopMotion(true);
-        return;
-      }
-      if (frame.tick - back.tick >= 60) {
-        stopMotion();
-        refresh();
-        return;
-      }
-      job.stepping = true;
-      next();
-      job.stepping = false;
-      job.expected = frame;
-    }, 1000 / 15);
-    refresh();
+  for (const b of document.querySelectorAll('[data-module]'))
+    b.onclick = () => {
+      const id = Number(b.dataset.module);
+      if (detail !== id) {
+        stop(true);
+        pauseFrame();
+        detail = id;
+      } else detail = -1;
+      details();
+      if (detail >= 0) $('equations').scrollIntoView({ block: 'nearest' });
+    };
+  $('proofClose').onclick = () => {
+    detail = -1;
+    details();
   };
-  $('signalStages').onclick = (e) => {
-    const b = e.target.closest('[data-step]');
-    if (b) select(+b.dataset.step);
-  };
-  $('tracePlay').onclick = () => {
-    if (timer !== null) {
-      stop();
-      return;
-    }
-    select(0);
-    const token = trace.id;
-    $('tracePlay').innerHTML = icon('pause') + ' Stop trace';
-    timer = setInterval(() => {
-      if (!trace || trace.id !== token || $('control').hidden) {
-        stop();
-        return;
-      }
-      stage++;
-      refresh();
-      if (stage === 6) stop();
-    }, 2850);
-  };
-  $('traceNext').onclick = () => {
-    stopMotion();
-    if (pinned) {
-      stop();
-      automatic();
-      refresh();
-      return;
-    }
-    if (stage < 6) {
-      select(stage + 1);
-      return;
-    }
-    if (trace.match === null) {
-      verify();
-      return;
-    }
-    stop();
-    stage = 0;
-    next();
-  };
-  $('sceneSelect').onchange = (e) => {
-    stopMotion();
-    stop();
-    pinView(e.target.value);
-    refresh();
-  };
-  $('viewMinus').onclick = () => rendering.scale(1.17);
-  $('viewPlus').onclick = () => rendering.scale(0.84);
-  $('viewReset').onclick = () => rendering.reset();
   $('moduleCode').onclick = () => {
-    stopMotion();
-    stop();
+    stop(true);
     pauseFrame();
-    const data = manualInfo();
-    viewCode(data?.[5] ?? trace.rows[stageOf[pinned] ?? stage].proof);
+    viewCode(trace.rows[detail].proof);
   };
+  for (const b of document.querySelectorAll('[data-layer]'))
+    b.onclick = () => {
+      layer = b.dataset.layer;
+      for (const k of document.querySelectorAll('[data-layer]'))
+        k.setAttribute('aria-pressed', String(k === b));
+      renderer.show(frame, trace, layer);
+    };
+  $('viewMinus').onclick = () => renderer.zoomBy(1.13);
+  $('viewPlus').onclick = () => renderer.zoomBy(0.87);
+  $('viewReset').onclick = () => renderer.reset();
   $('moreTools').onchange = (e) => {
     const val = e.target.value;
     e.target.value = '';
@@ -251,113 +164,135 @@ export function bindFlow({ pauseFrame, refresh, viewCode, verify, next, rewind }
     $('control').scrollIntoView({ block: 'start' });
   };
   $('mhRun').onclick = () => {
-    const key = currentPart();
-    const entry = { pump: 1, valve: 2, lift: 3, bed: 4, radar: 2, lidar: 1, gps: 0 }[key];
-    stopMotion();
-    stop();
-    pinView(hardware[key] || 'truck', entry);
     showTool('');
-    refresh();
-    $('control').scrollIntoView({ block: 'start' });
+    document.querySelector('[data-layer="parts"]').click();
+    window.scrollTo(0, 0);
   };
-}
-function manualInfo() {
-  if (!pinned || !Object.hasOwn(rigs, pinned)) return;
-  return chain(pinned, frame)[manualIndex ?? details[pinned] ?? 0];
-}
-function legend(key, f) {
-  const c = f.control,
-    v = c.actuation,
-    w = f.mechanism.wheel,
-    p = f.after,
-    b = f.mechanism.hoist;
-  const a = (x, d = 1) => Number(x).toFixed(d);
-  return {
-    scan: 'Blue LiDAR · green radar · amber sample · scaled to fit',
-    perception: c.obs.evidence.example.hazard
-      ? 'Amber sample · red obstacle returns'
-      : 'Blue returns · amber sample · red hazards',
-    motion: c.holding
-      ? 'Stationary · no steering target'
-      : 'Blue heading · amber waypoint · ' + a(c.error, 2) + '° error',
-    route: 'Gold route · blue stops · red obstruction',
-    ecu: 'Outputs from back to front · steer, drive, brake, lift',
-    hoist: a(b.rpm) + ' rpm   /   ' + a(b.flow) + ' L/min   /   ' + a(p.bed * 48, 2) + '° bed',
-    brakes: a(v.brakeBar) + ' bar   /   ' + a(v.brakeN / 1000) + ' kN braking',
-    drive: a(v.motorNm) + ' N·m per motor   /   ' + a(w.shaft * (c.gear === 'R' ? -1 : 1)) + ' rpm',
-    steering: a(v.servo.shaftRate, 3) + ' rad/s   /   ' + a(v.servo.rack * 1000, 2) + ' mm rack',
-    encoder: w.count.toLocaleString('en-US') + ' pulses   /   ' + a(w.rpm, 2) + ' rpm',
-    engine: a(f.readings.rpm) + ' rpm · estimated auxiliary channel',
-    dock:
-      c.dock || p.docked || b.permit
-        ? 'Gear ' + c.gear + '   /   ' + a(p.speed * 0.36 * (c.gear === 'R' ? -1 : 1), 3) + ' km/h'
-        : 'Bay empty · select the reversing example',
-    truck: 'Drag to rotate   /   Scroll to zoom',
-  }[key];
+  $('quickRock').onclick = () => {
+    $('csTest').value = 'rock';
+    $('csTest').dispatchEvent(new Event('change'));
+  };
+  $('watchResponse').onclick = () => {
+    if (job) {
+      stop();
+      refresh();
+      return;
+    }
+    if (origin) {
+      const back = origin;
+      stop(true);
+      rewind(back);
+      epoch = performance.now();
+      return;
+    }
+    if ($('csExit').hidden || $('csPlay').textContent === 'Pause') {
+      pauseFrame();
+      if (trace.match === null) verify();
+      else next();
+      epoch = performance.now();
+      return;
+    }
+    origin = frame;
+    const run = (job = {
+      expected: frame,
+      limit:
+        trace.mode === 'hoist'
+          ? 172
+          : trace.mode === 'dock'
+            ? 320
+            : trace.mode === 'load'
+              ? 365
+              : 120,
+    });
+    run.timer = setInterval(() => {
+      if (job !== run || $('control').hidden || frame !== run.expected) {
+        stop(true);
+        return;
+      }
+      if (frame.tick - origin.tick >= run.limit) {
+        stop();
+        if (trace.match === null) verify();
+        else refresh();
+        return;
+      }
+      run.stepping = true;
+      next();
+      run.stepping = false;
+      run.expected = frame;
+    }, 1000 / 25);
+    refresh();
+  };
+  const dots = [...document.querySelectorAll('#loopStrip button')],
+    labels = [...document.querySelectorAll('[data-anchor]')];
+  function loop(t) {
+    if (renderer && !$('control').hidden) {
+      const phase = (Math.max(0, t - epoch) % 8400) / 1050,
+        i = Math.floor(phase);
+      if (stage !== i) {
+        stage = i;
+        transfer();
+        dots.forEach((el, k) => el.classList.toggle('lit', k === i));
+        labels.forEach((el) => el.classList.toggle('lit', +el.dataset.anchor === i));
+        $('loopStrip').classList.toggle('returning', i === 7);
+      }
+      renderer.animate(t, phase);
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
 }
 export function drawFlow(f, prev, paused, review, following, test) {
+  if (job && !job.stepping && f !== job.expected) stop(true);
   if (
     !paused ||
     !test ||
-    (back && (back.truck !== f.truck || f.tick < back.tick || f.tick > back.tick + 60)) ||
-    (playback && !playback.stepping && playback.expected !== f)
+    (origin &&
+      !job &&
+      (f.truck !== origin.truck || f.tick < origin.tick || f.tick - origin.tick > 410))
   )
-    stopMotion(true);
-  if (!playback && back === f) back = null;
-  if (!paused && timer !== null) stop();
+    stop(true);
   frame = f;
   trace = signalPath(f, following);
-  const row = trace.rows[stage],
-    key = playback?.key || pinned || row.view;
-  const watch = $('watchResponse');
-  watch.hidden = !(test && paused && (stage === 5 || pinned || back));
+  const { tags, vals, reason } = cutawayReadings(f, trace);
+  const t = trace,
+    r = t.rows;
+  display = { tags, vals };
+  for (const [i, [name, val]] of tags.entries()) {
+    put('tagName' + i, name);
+    put('tagOut' + i, val);
+  }
+  put('whyTitle', t.title);
+  put('whyText', reason);
+  for (const [i, x] of vals.entries()) {
+    put('flowVal' + i, x);
+    $('flowVal' + i).parentElement.title =
+      r[i].name + ' · ' + r[i].output.value + ' — Click for calculation';
+  }
+  put(
+    'checkText',
+    t.match === null
+      ? '↶  Feedback to next cycle'
+      : t.match
+        ? '↶  Verified at frame ' + (f.tick + 1)
+        : 'Feedback mismatch',
+  );
+  $('quickRock').hidden = test;
   put(
     'watchResponse',
-    playback
-      ? 'Pause · ' + (f.tick - back.tick) + '/60'
-      : back
-        ? 'Back to #' + back.tick
-        : 'Run 1 s · ¼×',
+    job
+      ? 'Pause response'
+      : origin
+        ? 'Back to start'
+        : !paused
+          ? 'Freeze signal'
+          : test
+            ? 'Watch response'
+            : t.match === null
+              ? 'Check feedback'
+              : 'Next frame',
   );
-  watch.title = 'Step through 60 simulation frames, then return to the original reading';
-  $('sampleTag').hidden = !!pinned || stage === 0;
-  put('sampleTag', trace.sample);
-  rendering ??= createRig($('signalModel'));
-  rendering.show(key, f);
-  put('sceneKicker', pinned ? 'Manual 3D view' : trace.title);
-  put('partTitle', views[key]);
-  put('spaceLegend', legend(key, f));
-  put('frameRef', trace.id);
-  $('signalStages')
-    .querySelectorAll('button')
-    .forEach((el, i) => {
-      el.setAttribute('aria-pressed', String(i === stage && !pinned));
-      el.classList.toggle('passed', i < stage && !pinned);
-      put('pass' + i, trace.rows[i].output.value);
-    });
-  const data = manualInfo();
-  const alt = stageOf[pinned];
-  const shown = typeof alt === 'number' ? trace.rows[alt] : row;
-  put('moduleTitle', data ? data[0] : shown.name);
-  put(
-    'inputLabel',
-    data ? 'Input' : 'From ' + (shown.index ? labels[shown.index - 1] : shown.input.label),
-  );
-  put('inputValue', data ? data[2] : shown.input.value);
-  put('outputLabel', 'To ' + (data ? data[4] : shown.recipient));
-  put('outputValue', data ? data[1] : shown.output.value);
-  put('moduleWhy', data ? data[3] : shown.why);
-  $('moduleDetail').hidden = !!data;
-  put('moduleMath', shown.math);
-  const button = pinned
-    ? 'Return to trace'
-    : stage < 6
-      ? 'Next module'
-      : trace.match === null
-        ? 'Read next frame'
-        : 'Follow next frame';
-  if ($('traceNext').dataset.text !== button) {
-    $('traceNext').dataset.text = button;
-    $('traceNext').innerHTML = button + ' ' + icon('arrow');
-  }
+  transfer();
+  details();
+  renderer ??= cutaway($('signalModel'), $('signalGlass'));
+  renderer.show(f, t, layer);
 }

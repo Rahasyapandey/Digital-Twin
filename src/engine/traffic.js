@@ -1,50 +1,47 @@
 import { bayBlocked } from '../world/obstacles.js';
-import { edges, spurs } from '../world/route-map.js';
-const road = edges.filter((e) => e.name !== 'bypass');
-const length = road.reduce((s, e) => s + e.len, 0);
-const wrap = (x) => (x + length) % length;
+import { spurs } from '../world/route-map.js';
 
-// Coordinate along the common loop, used only to compare traffic order.
-// A branch has its own coordinate until the approach to its merge.
+// Traffic follows the actual one-way route. Shared approaches compare the
+// distance along the lane. Separate service branches only share a merge lock.
 function location(a) {
   const t = a.run.truck,
-    edge = t.route[0],
-    base = edge?.base || edge;
-  let offset = 0;
-  for (const e of road) {
-    if (e === base) {
-      let s = t.s;
-      if (edge.base && s > edge.entry)
-        s = edge.entry + ((s - edge.entry) * (edge.exit - edge.entry)) / (edge.join - edge.entry);
-      return { a, d: offset + s, edge: base, s };
-    }
-    if (e.name === 'main' && base?.name === 'bypass')
-      return { a, d: offset + (t.s * e.len) / base.len, edge: base, s: t.s };
-    offset += e.len;
-    if (!edge && e.to === t.target) return { a, d: offset % length };
-  }
-  throw new Error('Truck is outside the route graph');
+    edge = t.route[0];
+  let s = t.s;
+  if (edge?.base && s > edge.entry)
+    s = edge.entry + ((s - edge.entry) * (edge.exit - edge.entry)) / (edge.join - edge.entry);
+  return { road: edge?.base || edge?.yardBase || edge, s, node: !edge ? t.target : null };
 }
-
-export function separation(self, other) {
-  const a = location(self),
-    b = location(other);
-  if (self === other || other.run.truck.parked) return Infinity;
-  const separate = a.edge?.name && b.edge?.name && a.edge.name !== b.edge.name;
-  if (separate) {
-    // No phantom leader across the ramp divide. Check both junctions.
-    const leftA = a.edge.len - a.s,
-      leftB = b.edge.len - b.s;
-    if (a.s < 108 && b.s < 108) return b.s > a.s ? b.s - a.s : Infinity;
-    if (Math.min(leftA, leftB) > 155) return Infinity;
-    if (leftA === leftB) return self.index > other.index ? 0 : Infinity;
-    return leftA > leftB ? leftA - leftB : Infinity;
+export function separation(self, other, positions) {
+  const t = self.run.truck,
+    u = other.run.truck;
+  if (self === other || u.parked || u.state === 'offDuty' || !t.route.length) return Infinity;
+  const a = positions?.[self.index] || location(self),
+    b = positions?.[other.index] || location(other);
+  if (a.road && b.road && a.road !== b.road && a.road.to === b.road.to) {
+    const left = a.road.len - a.s,
+      otherLeft = b.road.len - b.s;
+    if (Math.min(left, otherLeft) < 155 && left > otherLeft) return left - otherLeft;
   }
-  if (a.edge?.name === 'bypass' && !b.edge?.name && wrap(b.d - a.d) < length / 2)
-    return a.edge.len - a.s + wrap(b.d - edges[0].len - edges[1].len);
-  if (b.edge?.name === 'bypass' && !a.edge?.name && wrap(b.d - a.d) < length / 2)
-    return wrap(edges[0].len - a.d) + b.s;
-  return wrap(b.d - a.d);
+  let offset = -a.s;
+  for (const edge of t.route) {
+    const road = edge.base || edge.yardBase || edge;
+    if (road === b.road && offset + b.s >= 0) return offset + b.s;
+    offset += road.len;
+    if (b.node === road.to && offset >= 0) return offset;
+    if (offset > 380) break;
+  }
+  // At a fork the first metres of the outgoing roads still overlap.
+  if (
+    a.road &&
+    b.road &&
+    a.road !== b.road &&
+    a.road.from === b.road.from &&
+    a.s < 155 &&
+    b.s < 155 &&
+    b.s > a.s
+  )
+    return b.s - a.s;
+  return Infinity;
 }
 
 // A named assignment reserves the entire bay, even during a prior service.
@@ -64,6 +61,7 @@ export function bayOwner(fleet, edge) {
 // A departure requires sufficient approach space on both sides.
 export function dispatch(fleet) {
   const assets = fleet.assets;
+  const positions = assets.map(location);
   for (const a of assets) {
     const t = a.run.truck,
       edge = t.route[0];
@@ -79,12 +77,14 @@ export function dispatch(fleet) {
       if (free) t.route[0] = free;
     }
     if (t.parked && !a.request && !a.mission) {
-      const d = location(a).d;
+      const d = positions[a.index];
       t.mergeWait = assets.some(
         (b) =>
           b !== a &&
           !b.run.truck.parked &&
-          (wrap(location(b).d - d) < 155 || wrap(d - location(b).d) < 207),
+          positions[b.index].road === d.road &&
+          positions[b.index].s - d.s < 174 &&
+          d.s - positions[b.index].s < 155,
       );
       if (!t.mergeWait) {
         t.parked = false;
@@ -101,7 +101,7 @@ export function dispatch(fleet) {
     t.leader = '';
     if (t.parked) continue;
     for (const b of assets) {
-      const gap = separation(a, b);
+      const gap = separation(a, b, positions);
       if (gap < t.gap) {
         t.gap = gap;
         t.leader = b.p.id;

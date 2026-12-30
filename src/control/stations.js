@@ -5,7 +5,14 @@ import { station } from '../world/scenarios.js';
 import { hypot, abs, angle, toRad, clamp, min, smooth } from '../shared/math.js';
 
 // Check alignment, simulate two bucket loads, tip the bed, and set the next target.
+export function unloadTarget(truck) {
+  return truck.outlet || 'dump';
+}
+export function emptyTarget(truck) {
+  return truck.closing ? 'start' : 'load';
+}
 function travel(truck, next, note) {
+  if (next === 'load') truck.ringNotified = false;
   truck.docked = false;
   truck.route = plan(truck.target, next, 'none');
   truck.target = next;
@@ -23,16 +30,16 @@ function finish(truck, next, note) {
 }
 export function resumeStation(truck, note) {
   if (truck.state !== 'held') return;
-  const next = truck.cargo ? 'dump' : truck.target === 'dump' ? 'start' : 'load';
+  const next = truck.cargo ? unloadTarget(truck) : emptyTarget(truck);
   travel(truck, next, note);
 }
 export function park(truck, dt, note) {
-  if (truck.state === 'held') return;
+  if (truck.state === 'held' || truck.state === 'offDuty') return;
   if (
     truck.direct &&
     truck.wait === 0 &&
     (truck.target === 'start' ||
-      (truck.target === 'dump' && truck.cargo === 0) ||
+      (['dump', 'plant'].includes(truck.target) && truck.cargo === 0) ||
       (truck.target === 'load' && truck.cargo === 1))
   ) {
     truck.state = 'held';
@@ -62,9 +69,9 @@ export function park(truck, dt, note) {
     if (u >= 6) {
       truck.cargo = 1;
       note('Bucket clear');
-      finish(truck, 'dump', note);
+      finish(truck, unloadTarget(truck), note);
     }
-  } else if (truck.target === 'dump') {
+  } else if (['dump', 'plant'].includes(truck.target)) {
     const q = truck.wait;
     const reference = min(smooth(clamp(q / 2)), smooth(clamp((5 - q) / 1.7)));
     applyHoist(truck, reference, dt);
@@ -81,10 +88,10 @@ export function park(truck, dt, note) {
     if (q >= 5 && truck.bed === 0 && !truck.cargo) {
       truck.releaseTime = 0;
       note('Bed down · empty');
-      finish(truck, 'start', note);
+      finish(truck, emptyTarget(truck), note);
     }
   } else {
-    truck.state = 'complete';
+    truck.state = truck.closing ? 'offDuty' : 'complete';
     note('Returned to workshop');
   }
 }

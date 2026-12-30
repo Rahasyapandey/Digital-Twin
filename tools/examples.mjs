@@ -81,3 +81,22 @@ writeFileSync(
     .map((line) => line.map((v) => '"' + String(v).replaceAll('"', '""') + '"').join(','))
     .join('\n') + '\n',
 );
+
+// A wash run shares the same dry-tonnage transfer and waiting queue as the fleet.
+const washing = startLab(() => true, profiles[1], 'plant');
+const balance = ['time_s,truck,feed_t,waiting_t,clean_t,rejects_t,rate_t_s'];
+for (let i = 0; i < 60 * 60; i++) {
+  advance(washing);
+  if (washing.ticks % 60 === 0) {
+    const { feed, stock, clean, reject, rate } = washing.plant;
+    if (Math.abs(feed - stock - clean - reject) > 1e-5) throw Error('Unbalanced plant mass');
+    balance.push(
+      [
+        washing.time,
+        profiles[1].id,
+        ...[feed, stock, clean, reject, rate].map((v) => v.toFixed(5)),
+      ].join(','),
+    );
+  }
+}
+writeFileSync('examples/wash-balance.csv', balance.join('\n') + '\n');

@@ -123,7 +123,7 @@ test('The operator can replay half lift and reconcile the final totals from a st
   assert.ok(Math.abs(e.bed - 24) < 1e-6);
   assert.ok(Math.abs(e.flow - e.rpm * 1.8) < 1e-6);
   assert.ok(Math.abs(e.stroke - 1.141578) < 0.00001);
-  assert.equal(f.assets[0].trips, 0);
+  assert.equal(f.assets[0].trips, 1);
   assert.ok(f.assets[0].shift.deliveries === 1);
   assert.ok(f.notices.some((e) => e.message.startsWith('Ore flowing')));
   assert.ok(f.assets[0].shift.reviews === 0);

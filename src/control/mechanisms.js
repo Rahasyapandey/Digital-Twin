@@ -65,7 +65,7 @@ export function applyHoist(t, reference, dt) {
   const link = lifts[t.kind ?? 0],
     before = link.strokeAt(t.bed);
   const permit =
-    t.target === 'dump' &&
+    ['dump', 'plant'].includes(t.target) &&
     t.route.length === 0 &&
     t.v === 0 &&
     t.docked === true &&
@@ -139,7 +139,7 @@ export function verifyHardware(f) {
       close(b.before, lifts[h.kind].strokeAt(f.bedBefore)) &&
       close(b.stroke, lifts[h.kind].strokeAt(p.bed)) &&
       close(b.target, lifts[h.kind].strokeAt(b.reference)) &&
-      (!b.permit || (p.speed === 0 && f.target === 'dump')) &&
+      (!b.permit || (p.speed === 0 && ['dump', 'plant'].includes(f.target))) &&
       (!p.bed || p.speed === 0),
   };
 }

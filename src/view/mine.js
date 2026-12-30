@@ -2,33 +2,12 @@ import { sites } from '../world/obstacles.js';
 import * as T from 'three';
 import { buildMine } from '../scene3d/models/mine.js';
 import { excavator } from '../scene3d/models/excavator.js';
-import { meshData, resetMesh } from '../scene3d/geometry.js';
-import { edges, spurs } from '../world/route-map.js';
-import { width, height, stops, sample } from '../world/route-map.js';
-function convert(data) {
-  const pos = [],
-    col = [];
-  for (let i = 0; i < data.length; i += 21) {
-    if (data[i + 6] === 3) continue;
-    for (let j = i; j < i + 21; j += 7) {
-      pos.push(
-        (stops.load.x + 962 - data[j] - width / 2) / 10,
-        data[j + 2] / 10 - 24,
-        (stops.load.y + data[j + 1] - 574 - height / 2) / 10,
-      );
-      col.push(data[j + 3] ** 2.2, data[j + 4] ** 2.2, data[j + 5] ** 2.2);
-    }
-  }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-  return geo;
-}
+import { washery } from '../scene3d/models/washery.js';
+import { edges, spurs, sample } from '../world/route-map.js';
 export function mineWorld() {
-  const { group, point } = buildMine(),
-    mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
-  const loader = new T.Mesh(new T.BufferGeometry(), mat);
-  group.add(loader);
+  const { group, point } = buildMine();
+  const operate = excavator(group, point),
+    wash = washery(group, point);
   const stone = new T.DodecahedronGeometry(1.55);
   const material = new T.MeshStandardMaterial({ color: 0xee5436 });
   const rocks = Object.values(sites).map((site) => {
@@ -89,7 +68,9 @@ export function mineWorld() {
     group.add(lamp);
   }
   function dumpBay(f) {
-    const unit = f.assets.find((a) => a.run.truck.dock || a.run.truck.docked);
+    const unit = f.assets.find(
+      (a) => a.run.truck.target === 'dump' && (a.run.truck.dock || a.run.truck.docked),
+    );
     const r = unit?.frames.at(-1),
       dock = unit?.run.truck;
     status.emissive.setHex(
@@ -104,27 +85,25 @@ export function mineWorld() {
       );
     });
   }
-  let last = -1;
-  function update(fleet, active) {
+
+  function update(fleet, active, markers = true) {
     dumpBay(fleet);
     const current = fleet.assets.find((a) => a.run.truck.state === 'loading')?.run.truck;
-    if (last !== (current?.wait ?? 0)) {
-      last = current?.wait ?? 0;
-      resetMesh(3001);
-      excavator(current || { state: 'idle' });
-      loader.geometry.dispose();
-      loader.geometry = convert(meshData());
-    }
+    operate(current);
+    wash(fleet);
     for (const { id, rock } of rocks) rock.visible = fleet.rocks.includes(id);
     const truck = active.run.truck;
     for (const { e, mesh, stopCount } of routes) {
       const closed = fleet.bypassClosed && e.name === 'bypass';
-      const passing = truck.route.some((r) => r.via === e);
+      const passing = truck.route.some((r) => r.via === e || r.yardBase === e);
       mesh.visible =
-        closed || passing || (truck.noRoute ? e === truck.route[0] : truck.route.includes(e));
+        closed ||
+        (markers && (passing || (truck.noRoute ? e === truck.route[0] : truck.route.includes(e))));
       mesh.material.color.setHex(closed ? 0xff7368 : 0x3ef9e4);
       mesh.geometry.setDrawRange(0, truck.leaving || passing ? Infinity : stopCount);
     }
+    rays.visible = markers;
+    if (!markers) return;
     const pos = [],
       colors = [];
     for (const scan of active.run.truck.scans) {

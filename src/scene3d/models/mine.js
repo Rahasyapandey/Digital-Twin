@@ -75,33 +75,62 @@ export function buildMine() {
     const p = (a, b) => point(x + (a * w) / 2, y + (b * h) / 2, z);
     quad(p(-1, -1), p(1, -1), p(1, 1), p(-1, 1), paint(col));
   }
-  const nodes = [];
+  // A relaxed surface spans the switchbacks. The surveyed road profiles and
+  // work pads are the fixed boundaries. No decorative terrace changes a lane.
+  const nodes = [],
+    pinned = new Uint8Array(level.length);
+  const boundary = (x, y) =>
+    Math.pow(Math.pow(Math.abs(x / 132), 3.15) + Math.pow(Math.abs(y / 100), 3.15), 1 / 3.15);
   for (let j = 0; j < ny; j++)
     for (let i = 0; i < nx; i++) {
-      const x = i * step,
+      const k = j * nx + i,
+        x = i * step,
         y = j * step,
-        k = j * nx + i,
         d = Math.sqrt(dist[k]);
-      const rim = i === 0 || i === nx - 1 || j === 0 || j === ny - 1;
-      const onPad =
-        (x > 160 && x < 1190 && y >= 1480 && y <= 1800) ||
-        (x >= 888 && x < 1515 && y >= 730 && y <= 1030) ||
-        (x > 2280 && y > 1000 && y < 1390);
-      const exposed = onPad ? 0 : clamp((d - 45) / 28);
-      const ripple =
-        4 * Math.sin(x * 0.021) +
-        4 * Math.sin(y * 0.034) +
-        4 * Math.sin((x + y) * 0.044) +
-        rand() * 6;
-      const shelf = Math.max(0, Math.floor((Math.min(293, d) + ripple - 25) / 36));
-      let h = level[k] + (onPad ? 0 : exposed * (shelf * 1.64 + rand() * 0.78));
-      if (d > 310) h = -24 + 13 + rand() * 0.6;
-      const v = point(x + (rim ? 0 : (rand() - 0.5) * 6), y + (rim ? 0 : (rand() - 0.5) * 6));
-      v.y = h - 0.11;
-      nodes.push({ v, d, shelf, exposed });
+      const pad =
+        (x > 150 && x < 1180 && y >= 1480 && y <= 1900) ||
+        (x >= 887 && x <= 1525 && y >= 731 && y <= 1040) ||
+        (x >= 2280 && y > 1000 && y < 1390) ||
+        (x >= 2440 && y > 900 && y < 1590);
+      if (d <= 45 || pad) {
+        pinned[k] = 1;
+        if (pad && d > 45) level[k] = y < 1050 && x < 1600 ? -24 : 0;
+      } else {
+        const radius = boundary(x / 10 - width / 20, y / 10 - height / 20);
+        level[k] = -24 * clamp((1 - radius) * 1.66);
+        if (i === 0 || j === 0 || i === nx - 1 || j === ny - 1) {
+          pinned[k] = 1;
+          level[k] = 0;
+        }
+      }
+    }
+  for (let pass = 0; pass < 110; pass++) {
+    for (let j = 1; j < ny - 1; j++)
+      for (let i = 1; i < nx - 1; i++) {
+        const k = j * nx + i;
+        if (!pinned[k])
+          level[k] = (level[k - 1] + level[k + 1] + level[k - nx] + level[k + nx]) * 0.25;
+      }
+  }
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      const k = j * nx + i,
+        x = i * step,
+        y = j * step,
+        d = Math.sqrt(dist[k]);
+      const rim = !i || !j || i === nx - 1 || j === ny - 1;
+      const rx = rand() - 0.5,
+        rz = rand() - 0.5;
+      const v = point(x + (rim ? 0 : rx * 5), y + (rim ? 0 : rz * 5));
+      const exposed = pinned[k] ? 0 : clamp((d - 46) / 28);
+      const natural = 0.34 * Math.sin(x * 0.03) + 0.24 * Math.cos(y * 0.019) + rand() * 0.24;
+      const stratum = Math.round((level[k] + natural) / 3);
+      const relief = 0.78 * (3 * stratum - level[k]) + 0.18 * natural + rand() * 0.14;
+      v.y = level[k] + exposed * relief - 0.105;
+      nodes.push({ v, exposed, shelf: Math.min(8, Math.abs(stratum)) });
     }
   const colors = [
-    0x414a50, 0x635447, 0x756451, 0x635548, 0x927657, 0x716454, 0x80644f, 0xa78a64, 0x907052,
+    0xb7ab9c, 0xbaae9e, 0xa69e94, 0xb5a89b, 0xb0a49b, 0xaaa39a, 0xb2a8a0, 0xb1a79c, 0xc7b9ab,
   ];
   function rockface(a, b, c) {
     const n = new T.Vector3()
@@ -109,13 +138,69 @@ export function buildMine() {
       .cross(new T.Vector3().subVectors(c.v, a.v))
       .normalize();
     if (n.y < 0) n.negate();
-    const lum = Math.max(0.22, 0.61 * n.y + 0.24 * n.z - 0.37 * n.x + 0.31);
-    const layer = Math.min(8, Math.round((a.shelf + b.shelf + c.shelf) / 3));
-    let color = paint(a.exposed < 0.01 ? 0x514d48 : colors[layer], lum * (0.84 + rand() * 0.29));
-    if (n.y < 0.69) color.multiplyScalar(0.63);
-    if (a.v.y < -12) color.lerp(paint(0x22282c), 0.21);
-    tri(a.v, b.v, c.v, color);
+    const t = a.shelf,
+      crag = n.y < 0.73;
+    const lum = (0.93 + 0.12 * rand()) * (crag ? 0.77 + 0.28 * n.z - 0.12 * n.x : 1);
+    const clr = crag
+      ? [0x786e69, 0x887c72, 0x736e6c, 0x817974][t % 4]
+      : a.exposed < 0.05
+        ? 0xc2b5a4
+        : colors[t];
+    tri(a.v, b.v, c.v, paint(clr, lum));
   }
+  // Broad irregular benches continue past the driveable pit to the horizon.
+  // Shared vertices keep the crest of each band connected to its apron.
+  const segments = 288;
+  let lastRing;
+  function ring(offset, y, color, rock = 0) {
+    const next = [];
+    for (let i = 0; i < segments; i++) {
+      const t = (i * 2 * Math.PI) / segments,
+        cs = Math.cos(t),
+        sn = Math.sin(t);
+      const r = 1 / Math.pow(Math.pow(Math.abs(cs), 3.15) + Math.pow(Math.abs(sn), 3.15), 1 / 3.15),
+        irregular =
+          2.4 * Math.sin(t * 5 + 0.1 * y) +
+          1.5 * Math.cos(t * 7) +
+          0.64 * Math.sin(t * 21) +
+          rand() * 0.7;
+      const distance =
+        offset + irregular + (offset >= 0 ? 52 * Math.pow(Math.max(0, Math.cos(t - 0.4)), 9) : 0);
+      next.push(
+        new T.Vector3(
+          cs * r * (130 + distance),
+          y + rand() * (rock ? 0.55 : 0.16),
+          sn * r * (100 + distance),
+        ),
+      );
+    }
+    if (lastRing)
+      for (let i = 0; i < segments; i++) {
+        const j = (i + 1) % segments;
+        const c = paint(
+          color,
+          (rock ? 0.79 + 0.38 * rand() : 0.98 + 0.04 * rand()) *
+            (1 + 0.13 * Math.sin((5.1 * i) / segments)),
+        );
+        quad(lastRing[i], lastRing[j], next[j], next[i], c);
+      }
+    lastRing = next;
+  }
+  ring(-16, -2.8, 0xb9ae9f);
+  ring(3, -0.42, 0xc5b7a9);
+  for (let i = 0; i < 8; i++) {
+    const h = i * 6.2,
+      base = 3 + i * 12;
+    ring(base + 1.1, h + 0.66, 0x92847b, 1);
+    ring(base + 2.8, h + 3.26, 0x6c6564, 1);
+    ring(base + 3.1, h + 3.76, 0x534f53, 1);
+    ring(base + 4.3, h + 5.94, [0x89817e, 0x777475, 0x827871][i % 3], 1);
+    ring(base + 5.1, h + 6.15, 0xaba094);
+    ring(base + 6.7, h + 6.2, 0xcbc1b4);
+    ring(base + 11.3, h + 6.2, 0xb9ae9f);
+    ring(base + 12, h + 6.2, 0xafa393);
+  }
+  ring(650, 53, 0xab9f90);
   for (let j = 0; j < ny - 1; j++)
     for (let i = 0; i < nx - 1; i++) {
       const q = j * nx + i;
@@ -136,11 +221,11 @@ export function buildMine() {
       const p = sample(e, s),
         q = sample(e, Math.min(end, s + 18)),
         z = e.bay ? 0.065 : 0.014;
-      strip(p, q, -40, 40, z, 0x706557, 0.92 + rand() * 0.12);
-      strip(p, q, -32, 32, z + 0.027, e.bay ? 0x66605a : 0x575b5e, 0.96 + rand() * 0.075);
+      strip(p, q, -40, 40, z, 0xada08e, 0.98 + rand() * 0.04);
+      strip(p, q, -32, 32, z + 0.027, e.bay ? 0xd6c2a5 : 0xdfd3bf, 0.986 + rand() * 0.026);
       for (const side of [-1, 1]) {
-        strip(p, q, 30 * side, 32 * side, z + 0.051, e.bay ? 0xe8b55d : 0xb9b4a2);
-        strip(p, q, 8 * side, 13 * side, z + 0.046, 0x484c4e);
+        strip(p, q, 30 * side, 32 * side, z + 0.051, e.bay ? 0xe8b55d : 0xece2cd);
+        strip(p, q, 8 * side, 13 * side, z + 0.046, 0xc5b8a7);
       }
       if ((s - (e.entry || 0)) % 144 === 36) {
         const apex = sample(e, s + 15);
@@ -172,22 +257,38 @@ export function buildMine() {
     quad(...p.map((a) => v(...a, 1)), paint(hex, 1.1));
   }
   function pile(x, y, r, h, base, color) {
-    const pts = [],
-      n = 14;
-    for (let i = 0; i < n; i++) {
-      const a = (i * Math.PI * 2) / n,
-        rr = r * (0.8 + 0.24 * rand());
-      pts.push(
-        new T.Vector3(
-          (x + rr * Math.cos(a) - width / 2) / 10,
-          base,
-          (y + rr * Math.sin(a) - height / 2) / 10,
-        ),
-      );
+    // Stepped angular rock clusters with an offset crown and scattered chips.
+    const n = 10,
+      o = new T.Vector3((x - width / 2) / 10, base, (y - height / 2) / 10);
+    let previous;
+    const skew = rand() - 0.5;
+    for (const [radius, z] of [
+      [1, -0.05],
+      [0.75, 0.4],
+      [0.36, 0.82],
+      [0, 1],
+    ]) {
+      const pts = Array.from({ length: n }, (_, i) => {
+        const a = (i * 2 * Math.PI) / n,
+          rr = r * 0.1 * radius * (0.65 + 0.52 * rand());
+        return o
+          .clone()
+          .add(
+            new T.Vector3(
+              rr * Math.cos(a) + skew * z,
+              h * (z + 0.16 * radius * rand()),
+              rr * Math.sin(a) + 0.54 * z,
+            ),
+          );
+      });
+      if (previous)
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n;
+          tri(previous[i], previous[j], pts[i], paint(color, 0.61 + 0.68 * rand()));
+          tri(pts[i], previous[j], pts[j], paint(color, 0.62 + 0.66 * rand()));
+        }
+      previous = pts;
     }
-    const peak = new T.Vector3((x - width / 2) / 10, base + h, (y - height / 2) / 10);
-    for (let i = 0; i < n; i++)
-      tri(pts[i], pts[(i + 1) % n], peak, paint(color, 0.65 + 0.65 * rand()));
   }
   for (const e of roads) {
     for (let s = (e.entry || 0) + 50; s < (e.join || e.len) - 45; s += 93) {
@@ -201,10 +302,13 @@ export function buildMine() {
     }
   }
   // Workshop running lane with seven striped pads and a continuous service shed.
-  pad(671, 1590, 889, 143, 0.135, 0x626566);
+  pad(671, 1840, 889, 106, 0.11, 0x948e84);
+  pad(671, 1590, 889, 143, 0.135, 0x9c9893);
   for (let i = 0; i < 7; i++) {
     const x = stops.start.x + i * slotPitch;
     for (const s of [-1, 1]) {
+      pad(x + 55 * s, 1840, 2.7, 88, 0.166, 0xf7c955);
+      pad(x, 1840 + 44 * s, 110, 2.7, 0.166, 0xf7c955);
       pad(x + 54 * s, 1580, 2.4, 96, 0.166, 0xf0b62b);
       pad(x, 1580 + 48 * s, 108, 2.4, 0.166, 0xf4bf45);
     }
@@ -223,7 +327,7 @@ export function buildMine() {
   }
   // Drill pad, crawler tracks, mast, head, stairs and surveyed drill collars.
   const padBase = -24;
-  box(1445, 922, 0, 114, 175, 0.18, 0x656360, padBase);
+  box(1445, 922, 0, 114, 175, 0.18, 0xab9e8e, padBase);
   for (const x of [1413, 1477]) {
     box(x, 920, 0.18, 13, 75, 1.16, 0x19262f, padBase);
     for (let k = 0; k < 11; k++) box(x, 887 + k * 6.5, 1.31, 15, 4, 0.22, 0x4f626b, padBase);
@@ -246,7 +350,7 @@ export function buildMine() {
     box(x, y, 1.5, 5, 6, 0.44, 0xffb427);
   }
   // Open dumping bay. The painted target is on the ground, clear of the tyre paths.
-  pad(2398, 1190, 184, 237, 0.1, 0x706961);
+  pad(2398, 1190, 184, 237, 0.1, 0xa69988);
   for (const x of [2330, 2410]) {
     for (let i = 0; i < 12; i++)
       box(x, 1080 + i * 17, 0, 7, 16, 0.56, i % 2 ? 0xffb032 : 0x181f24, 0);
@@ -263,10 +367,65 @@ export function buildMine() {
     box(x, 1154, 3.26, 6, 6, 0.74, 0x232f39, 0);
   }
   for (let i = 0; i < 18; i++)
-    pile(2478 + rand() * 52, 1055 + rand() * 286, 28 + rand() * 30, 2 + rand() * 4, 0, 0x51483e);
+    pile(2460 + rand() * 12, 1055 + rand() * 274, 16 + rand() * 8, 2 + rand() * 4, 0, 0x51483e);
   // Blasted ore beside the excavation face.
   for (let i = 0; i < 55; i++)
-    pile(1275 + rand() * 120, 875 + rand() * 107, 16 + rand() * 30, 2 + rand() * 4, -24, 0x33383e);
+    pile(1275 + rand() * 120, 875 + rand() * 107, 16 + rand() * 30, 2 + rand() * 4, -24, 0x615955);
+
+  // Sump, support cabins and floodlights on the lower working floor.
+  const oval = (cx, cy, rx, ry, z, hex) => {
+    const pool = (a) =>
+      new T.Vector3(
+        (cx + Math.cos(a) * rx - width / 2) / 10,
+        z,
+        (cy + Math.sin(a) * ry - height / 2) / 10,
+      );
+    for (let i = 0; i < 52; i++)
+      tri(
+        pool((i * Math.PI) / 26),
+        pool(((i + 1) * Math.PI) / 26),
+        new T.Vector3((cx - width / 2) / 10, z, (cy - height / 2) / 10),
+        paint(hex),
+      );
+  };
+  for (const [rx, ry, h, col] of [
+    [88, 50, 0.08, 0x908379],
+    [81, 44, 0.2, 0xe6d7bd],
+    [72, 35, 0.23, 0x67b4bd],
+    [64, 29, 0.26, 0x458c96],
+  ])
+    oval(1010, 965, rx, ry, -24 + h, col);
+  for (let i = 0; i < 3; i++) {
+    const x = 930 + i * 43;
+    box(x, 865, 0.1, 41, 57, 2.9, 0xd9d4c2, -24);
+    box(x, 865, 3, 44, 60, 0.26, 0x3284a1, -24);
+    box(x, 895, 1.05, 31, 3, 1.29, 0x264661, -24);
+    box(x, 897, 1.05, 1.5, 2, 1.29, 0xfbf3ea, -24);
+  }
+  for (const [x, y] of [
+    [918, 912],
+    [1518, 955],
+    [1243, 1020],
+    [1100, 1010],
+    [1354, 837],
+  ]) {
+    box(x, y, 0, 9, 9, 0.52, 0x50493e, -24);
+    box(x, y, 0.52, 1.4, 1.4, 6.12, 0x425464, -24);
+    box(x, y, 6.64, 17, 4, 0.42, 0x414953, -24);
+    box(x, y + 2, 6.57, 16, 2, 0.32, 0xffedcc, -24);
+  }
+  for (let i = 0; i < 12; i++) {
+    const side = i % 2 ? 1 : -1;
+    const p = point(1445 - side * 10, 961, 1.35 + i * 1.12),
+      q = point(1445 + side * 10, 961, 2.47 + i * 1.12);
+    const v = new T.Vector3(0, 0.12, 0);
+    quad(p, q, q.clone().add(v), p.clone().add(v), paint(0x9b691c));
+  }
+  for (let i = 0; i < 25; i++) {
+    const x = 1070 + rand() * 175,
+      y = 970 + rand() * 57;
+    pile(x, y, 4 + rand() * 8, 0.25 + 0.78 * rand(), -24, 0x857667);
+  }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(P, 3));
   geo.setAttribute('color', new T.Float32BufferAttribute(C, 3));
@@ -284,7 +443,10 @@ export function buildMine() {
     metalness: 0.025,
     ...surface('rock'),
   });
-  rock.color.setScalar(0.81);
-  group.add(new T.Mesh(geo, rock));
+  rock.color.setScalar(0.88);
+  const ground = new T.Mesh(geo, rock);
+  ground.receiveShadow = true;
+  ground.castShadow = true;
+  group.add(ground);
   return { group, point };
 }

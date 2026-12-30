@@ -1,6 +1,6 @@
 # How one reading changes the truck
 
-Select **Control system → HT-01 → Trace an example → Rock ahead · braking**. Use **Next module** to walk the class through the seven decisions below. All values come from one run of the simulated truck. The calculation panel rounds values for display. The controller uses the unrounded numbers.
+Select **Control system → HT-01 → Rock ahead**. All seven modules appear together beneath the transparent truck. Select any one for its calculation. All values come from one run of the simulated truck. The calculation panel rounds values for display. The controller uses the unrounded numbers.
 
 ## A rock on the main road
 
@@ -38,13 +38,18 @@ In **Right turn**, HT-01 frame 341 asks for +2.018°. The wheels reach +1.758° 
 - **Accelerating** shows two ideal traction motors, 18 to 1 reduction, wheel rotation and encoder pulses. Torque per motor equals throttle fraction × mass × 1.90 × wheel radius ÷ 36. The separate auxiliary engine reading is an estimate.
 - **Reverse into dumping bay** starts a loaded truck at the bay. It pulls forward 5 m, stops, holds neutral for at least 0.4 s and reverses along the apron. Position and heading give the gap to the painted mark. Rear LiDAR measures free space. These distances serve different purposes. A lost scan, unreserved bay, poor alignment, raised bed or blocked reverse keeps the truck from backing in.
 - **Raise the bed** selects the middle of the lift. Once stopped and docked, the station sequence holds the route. The hoist controller converts the target angle to cylinder extension. Stroke error sets pump speed and valve opening. At HT-01 frame 572 the pump turns at about 1,331.5 rpm and delivers 2,396.7 L/min to two cylinders. The measured stroke reaches 1,141.58 mm and the bed reaches 24°. Payload starts leaving at 33.6°. The bed must come down before departure.
-- **Operator** records delivery and return separately. The [isolated unloading example](../examples/dump-shift.csv) records 83.7 t delivered and zero workshop returns because that run ends at the bay.
+- **Operator** records mass as it leaves the body. One haul completes when the empty bed has lowered fully. A wash plant delivery uses a separate apron reservation and the same docking and hoist checks as the dumping bay.
+- **Shift** sets a persistent outlet for each truck. At the end of loading, the station logic plans a route to that outlet. After unloading, the return junction sends the truck straight to excavation. At shift end it leads to a reserved workshop stand. The short return and workshop roads are separate directed edges.
+- **Washing cycle** shows one loaded truck feeding the hopper. The mass change in each controller step is multiplied by the truck's loaded capacity. The dry feed queue loses up to 1.2 t/s. Each processed tonne adds 0.82 t to clean coal and 0.18 t to rejects. These constant fractions are illustrative.
+- **Loading cycle** uses the truck's loading clock to animate two scoops. The excavator solves arm angles for a 7.02 m boom and 5.18 m stick. It moves the tip over the truck while the simulated payload rises. The model does not solve rock contact forces.
 
 ## Which data are live
 
 The simulation integrates at 60 Hz. GPS, the IMU and ideal wheel feedback are sampled at the controller step. Range scans normally update at 20 Hz and may be refreshed during a route change. The telemetry chart samples at 5 Hz. Several controller steps can therefore use one scan. Look at the scan tick and scan age.
 
-Each stage reads a saved frame. The handoff card presents the relevant fields of the controller state. Modules also read the map, vehicle parameters, reservations and previous state. A new global search does not run for every beam. Station steps display the actual hold and service sequence. **Play trace** changes the selected stage without advancing vehicle time. **Next frame** advances or reviews one physical step. **Read next frame** obtains the missing comparison. **Follow next frame** moves the trace into that next decision.
+Each module reads the same captured controller frame. The strip summarises one value per stage. Select a module for the complete handoff, including references to the command and measurement in the source. The system also reads map data, vehicle parameters, reservations and the previous state. A new global search is only required when planning or changing the route. Station decisions follow the hold and service sequence.
+
+The pulse illustrates signal direction at a readable pace. Each frame still represents 1/60 second. The wires indicate logical connections. The sensor fan fits a compressed range and the rack, wheels, hoist linkage and drive respond to recorded state. The display omits network timing, electrical switching and fluid transients. **Freeze signal** captures the next measurement while holding the inspected frame. **Next frame** advances or reviews one tick. **Check feedback** compares a paused fleet sample with the next reading. **Watch response** advances an example independently of the shift.
 
 **Pending** means the next sample has not been captured. **Verified** requires the same truck, the immediately following frame and matching simulated feedback. It is an internal consistency check. The separate frame check for feedback compares the previous frame with the current one. The seven-truck model uses ideal sensors, simplified actuator dynamics and planar motion. There is no connection to a physical truck or validation against field measurements.
 
@@ -59,4 +64,4 @@ Each stage reads a saved frame. The handoff card presents the relevant fields of
 | Apply commands and integrate motion | `src/control/actuators.js`, `mechanisms.js` and `move` in `guidance.js` |
 | Reverse and tip | `src/control/docking.js` and `stations.js` |
 | Record and compare measurements | `src/engine/frames.js` |
-| Build the seven handoffs and 3D views | `src/ui/signal.js`, `flow.js` and `src/view/rigs.js` |
+| Build the seven handoffs and 3D views | `src/ui/signal.js`, `flow.js` and `src/view/cutaway.js` |

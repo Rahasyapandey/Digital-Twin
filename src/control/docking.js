@@ -9,8 +9,9 @@ export const apron = 50,
   standoff = 6;
 export const lipY = stops.dump.y - rearOffset - standoff;
 export function baySensors(t, o) {
-  const referenceGap = o.y - rearOffset * Math.sin(o.yaw) - lipY;
-  const lateral = o.x - stops.dump.x;
+  const mark = stops[t.target] || stops.dump;
+  const referenceGap = o.y - rearOffset * Math.sin(o.yaw) - (mark.y - rearOffset - standoff);
+  const lateral = o.x - mark.x;
   const skew = angle(o.yaw - Math.PI / 2);
   const rear = o.evidence.central.rear * 10;
   const aligned = Math.abs(lateral) < 5 && Math.abs(skew) < Math.PI / 45;
@@ -32,7 +33,7 @@ export function dockStep(t, dt, note) {
     hold = phase === 'select';
   const remaining = Math.max(
     0,
-    reverse ? sensor.referenceGap - standoff : stops.dump.y + apron - o.y,
+    reverse ? sensor.referenceGap - standoff : stops[t.target].y + apron - o.y,
   );
   const blocked = !sensor.granted
     ? 'Platform occupied'
@@ -57,7 +58,7 @@ export function dockStep(t, dt, note) {
     remaining,
     holding: hold,
     stop: !!blocked || hold || atMark,
-    road: 'dumpBay',
+    road: t.target === 'plant' ? 'plant' : 'dumpBay',
   };
   const motion = {
     target,
@@ -81,8 +82,12 @@ export function dockStep(t, dt, note) {
     (hold
       ? 'Stopped · selecting reverse'
       : reverse
-        ? 'Reverse to bay reference'
-        : 'Pull forward on dumping apron');
+        ? t.target === 'plant'
+          ? 'Reverse to wash plant hopper'
+          : 'Reverse to bay reference'
+        : t.target === 'plant'
+          ? 'Pull forward on plant apron'
+          : 'Pull forward on dumping apron');
   t.control = c;
   move(t, c, dt);
   t.state = blocked ? 'dumpHold' : hold ? 'select' : reverse ? 'reverse' : 'dumpBay';

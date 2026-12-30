@@ -16,7 +16,7 @@
         >Digital Twin
       </div>
       <nav>
-        <button data-tab="twin" class="active"><i data-i="box"></i>Dashboard</button
+        <button data-tab="twin" class="active"><i data-i="box"></i>Mine view</button
         ><button data-tab="control"><i data-i="control"></i>Control system</button
         ><button data-tab="data"><i data-i="activity"></i>Telemetry</button
         ><button data-tab="care"><i data-i="wrench"></i>Maintenance</button>
@@ -53,13 +53,16 @@
           <button id="map" data-mode="mine" title="Open mine view">
             <canvas id="mini"></canvas>
           </button>
-          <div class="row footdata">Ore delivered<strong id="total"></strong></div>
+          <div class="row footdata">Coal delivered<strong id="total"></strong></div>
         </div>
       </aside>
       <section class="center">
         <section id="twin" class="page">
           <div class="panel dispatchBar">
-            <strong id="dispatchId"></strong>
+            <div class="sampleTools"><strong id="sampleName"></strong><button class="prBtn" id="toLab"><i data-i="control"></i>See X-ray</button><button class="prBtn" id="backToShift">Return to fleet</button></div>
+          <button id="fleetOpen" class="prBtn" aria-expanded="false"><i data-i="truck"></i>Fleet · 7</button>
+          <select id="mineUnit" aria-label="Selected haul truck"></select>
+          <strong hidden id="dispatchId"></strong>
             <div id="dispatchHome">
               <div id="dispatch">
                 <label for="destination"><i data-i="navigate"></i>Destination</label>
@@ -73,7 +76,7 @@
                   </optgroup>
                   <optgroup label="Service stops">
                     <option value="load">Excavation</option>
-                    <option value="dump">Dumping bay</option>
+                    <option value="dump">Dumping bay</option><option value="plant">Coal wash plant</option>
                     <option value="start">Workshop</option>
                   </optgroup>
                 </select>
@@ -82,6 +85,7 @@
               </div>
             </div>
             <button id="rock"></button>
+          <button id="shiftPlan" class="prBtn" title="Shift length, wash plant assignments and end of shift"><i data-i="log"></i><span id="shiftName">Shift</span></button><button id="shiftOpen" class="prBtn" aria-expanded="false"><i data-i="chart"></i>Operations</button>
           </div>
           <div class="viewport panel" id="stage">
             <canvas
@@ -99,12 +103,17 @@
                 </div>
                 <div id="sub"></div>
               </div>
-              <div class="seg modes">
+              <div class="preset"><select id="mineCamera" aria-label="Mine camera">
+               <option value="">Pit overview</option><option value="TOUR">Mine tour</option><option value="DEPOT">Workshop</option><option value="FACE">Excavation</option><option value="DRILL">Drill pad</option><option value="APRON">Dumping bay</option><option value="PLANT">Coal wash plant</option><option value="RING">Pit ring</option><optgroup label="Isolated scenarios"><option value="load">Loading cycle</option><option value="dumpBay">Dumping cycle</option><option value="plant">Washing cycle</option></optgroup>
+               </select><div class="seg modes">
                 <button data-mode="truck" class="active"><i data-i="box"></i>Inspect</button
                 ><button data-mode="mine"><i data-i="map"></i>Mine</button
                 ><button data-mode="follow"><i data-i="video"></i>Follow</button>
               </div>
+              </div>
             </div>
+            <button id="radarMap" data-mode="mine" title="Return to pit overview"><canvas id="insetMap"></canvas></button>
+            <div id="metrics"></div><div id="washReadout" hidden><div><strong>Coal wash plant</strong><b id="washStatus"></b></div><div>Raw feed<b id="washFeed"></b></div><div>Waiting<b id="washQueue"></b></div><div>Clean coal<b id="washCoal"></b></div><div>Mud &amp; rejects<b id="washReject"></b></div></div>
             <div class="vbottom">
               <div id="hint"><i data-i="rotate"></i>Drag to rotate · Scroll to zoom</div>
 
@@ -122,7 +131,6 @@
             <strong id="cycleNumber"></strong><span>Workshop</span><span>Excavation</span
             ><span>Dumping bay</span><span>Return</span>
           </div>
-          <div id="metrics"></div>
         </section>
         <section id="data" class="page panel" hidden>
           <div class="padded">
@@ -182,7 +190,7 @@
           <div class="zoneRow">Next departure<b id="nextTruck"></b></div>
           <div class="zoneRow">Excavation<b id="slot-load"></b></div>
           <div class="zoneRow">Dumping bay<b id="slot-dump"></b></div>
-          <div class="measurePair">
+          <div class="zoneRow">Wash plant<b id="slot-plant"></b></div><div class="measurePair">
             <div title="Nearest two truck centres right now">Closest pair<b id="closest"></b></div>
             <div title="Overlaps of simulated truck footprints this shift">
               Overlaps<b id="overlaps"></b>

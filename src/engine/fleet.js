@@ -1,3 +1,5 @@
+import { initShift, endShift, returnToYard, wash } from './shift-cycle.js';
+import { unloadTarget, emptyTarget } from '../control/stations.js';
 import { setupOperator, recordStep } from './operator.js';
 import { headway, schedule, stage, stations, audit } from './schedule.js';
 import { edges, sample, slotPitch } from '../world/route-map.js';
@@ -61,6 +63,7 @@ export function newFleet(roadAt, testRun = false, profile = profiles[0]) {
     }),
   };
   setupOperator(fleet);
+  initShift(fleet);
   for (const a of fleet.assets) Object.defineProperty(a, 'fleet', { value: fleet });
   if (!testRun) {
     for (const a of fleet.assets) {
@@ -93,6 +96,7 @@ function begin(a, target) {
   event(a, 'Route set · ' + locations[target] + (late ? ' on next pass' : ''), 'ok');
 }
 export function destinationIssue(a, target) {
+  if (a.fleet.closing) return 'The shift is ending. Release existing orders to return home.';
   if (!Object.hasOwn(destinations, target)) return 'Unknown destination';
   if (a.mission || a.pending || a.request)
     return 'Release ' + a.p.id + ' before assigning a new destination';
@@ -152,16 +156,18 @@ export function releaseDestination(a) {
     else t.leaving = true;
   }
   if (edge?.returnEdge?.bay) t.route[0] = { ...edge, returnEdge: edge.base };
-  if (active && edge && !t.depotHold) retarget(t, t.cargo ? 'dump' : a.hauled ? 'start' : 'load');
+  if (active && edge && !t.depotHold) retarget(t, t.cargo ? unloadTarget(t) : emptyTarget(t));
   if (t.depotHold) t.target = 'load';
   t.depotHold = false;
   t.direct = false;
-  if (!edge && t.state === 'held' && t.target === 'start' && !t.cargo) t.state = 'complete';
+  if (!edge && t.state === 'held' && t.target === 'start' && !t.cargo)
+    t.state = t.closing ? 'offDuty' : 'complete';
   else if (!edge) resumeStation(t, (msg) => event(a, msg));
   event(a, 'Released · ' + (locations[goal] || 'Next free bay') + ' · auto haul', 'ok');
   return true;
 }
 export function requestStop(a) {
+  if (a.fleet.closing && !a.request) return false;
   const t = a.run.truck;
   if (a.mission || a.pending) return false;
   if (a.request) return releaseDestination(a);
@@ -243,6 +249,7 @@ export function setSpeedCap(a, value) {
 }
 export function status(a) {
   const t = a.run.truck;
+  if (t.state === 'offDuty') return 'Off shift';
   if (t.depotHold) return 'Holding';
   if (t.staged) return 'Workshop';
   if (t.yieldTo && !t.v) return 'Queued';
@@ -256,14 +263,18 @@ export function status(a) {
   return phase[t.state] || 'In transit';
 }
 export function advance(fleet) {
+  if (fleet.completedAt !== null) return;
   fleet.time = ++fleet.ticks * dt;
+  if (!fleet.testRun && fleet.time >= fleet.duration) endShift(fleet);
 
   for (const a of fleet.assets) {
     a.now = fleet.time;
+    if (a.run.truck.state === 'complete' && fleet.closing) a.run.truck.state = 'offDuty';
     if (a.run.truck.state === 'complete') {
       if (!a.trips) event(a, 'Returned to workshop');
       const prev = a.run.truck;
       a.run = createSimulation('clear', fleet.roadAt);
+      a.run.truck.outlet = a.outlet;
       a.run.truck.pose = prev.pose;
       a.run.truck.steer = prev.steer;
       a.run.truck.odo = prev.odo;
@@ -273,6 +284,7 @@ export function advance(fleet) {
       if (!fleet.testRun) stage(a, fleet);
     }
     if (a.pending && a.run.truck.route.length) begin(a, a.pending);
+    returnToYard(fleet, a);
   }
   dispatch(fleet);
   schedule(fleet, event);
@@ -284,33 +296,28 @@ export function advance(fleet) {
     t.limit = Math.min(a.p.max, a.speedCap === null ? Infinity : a.speedCap / 0.36);
     setDetour(fleet, a);
     t.kind = a.p.kind;
-    t.bayGranted = fleet.zones.dump.owner === a;
+    t.bayGranted = fleet.zones[t.target === 'plant' ? 'plant' : 'dump'].owner === a;
     t.ratedKg = a.p.cap * a.p.fill * 1000;
     a.run.step();
     if (t.detourChanged)
       event(a, 'Passing via ' + t.route.find((e) => e.pass)?.pass + ' bay', 'warn');
     if (a.mission === t.target && !t.dock && (!t.route.length || t.parked)) reached(a, t.target);
+    if (old === 'lower' && t.state !== 'lower' && !t.cargo && !t.bed) {
+      a.trips++;
+      event(a, 'Haul ' + a.trips + ' complete · bed down', 'ok');
+    }
     const frame = capture(a, fleet);
     a.distance += frame.travel;
     const c = t.control;
     if (old !== t.state) {
-      if (
-        a.hauled &&
-        t.target === 'start' &&
-        !t.route.length &&
-        (t.state === 'complete' || t.state === 'held')
-      ) {
-        a.trips++;
-        a.hauled = false;
-        event(a, 'Cycle ' + a.trips + ' complete · workshop', 'ok');
-      }
-      if (t.state === 'dumpBay') event(a, 'Dumping bay · apron reserved');
+      const place = t.target === 'plant' ? 'Wash plant' : 'Dumping bay';
+      if (t.state === 'offDuty') event(a, 'End of shift · parked at workshop', 'ok');
+      if (t.state === 'dumpBay') event(a, place + ' · apron reserved');
       if (t.state === 'select') event(a, 'Stopped · shift to reverse');
-      if (t.state === 'reverse') event(a, 'Reversing to dumping bay', 'warn');
+      if (t.state === 'reverse') event(a, 'Reversing to ' + place.toLowerCase(), 'warn');
       if (t.state === 'dumpHold') event(a, 'Interlock · ' + c.reason, 'warn');
       if (t.state === 'docked') event(a, 'Dock confirmed · lift enabled', 'ok');
       if (t.state === 'lower') {
-        a.hauled = true;
         a.delivered += a.p.cap * a.p.fill;
         event(a, 'Unloaded ' + (a.p.cap * a.p.fill).toFixed(1) + ' t', 'ok');
       }
@@ -360,6 +367,7 @@ export function advance(fleet) {
     if (a.history.length > 1500) a.history.shift();
   }
   audit(fleet);
+  wash(fleet, dt);
 }
 export function csv(fleet) {
   const keys = [...new Set(fleet.assets.flatMap((a) => a.channels.map((c) => c.id)))];
