@@ -2,6 +2,23 @@ import { verifyHardware } from '../control/mechanisms.js';
 // The build injects the same readable source files that esbuild compiles.
 const sources = typeof __CONTROL_SOURCES__ === 'undefined' ? {} : __CONTROL_SOURCES__;
 const slices = {
+  planMotion: [
+    ['control/guidance', 'export function planMotion', 'export function vehicleControl'],
+    ['control/guidance', 'export function command', '// Integrate the commands'],
+  ],
+  vcu: [
+    ['control/guidance', 'export function vehicleControl', 'export function command'],
+    ['control/actuators', 'export function applyActuators'],
+  ],
+  hoist: [
+    ['control/mechanisms', 'export function applyHoist', 'export const idleHoist'],
+    ['control/mechanisms', 'export function linkage', 'export const lifts'],
+    ['control/stations', 'export function park'],
+  ],
+  dock: [
+    ['control/docking', 'export const apron'],
+    ['control/guidance', 'export function move'],
+  ],
   input: [
     ['sensors/chassis', 'export function readChassis'],
     ['sensors/gps', 'const origin'],
@@ -15,6 +32,7 @@ const slices = {
     ['perception/perceive', 'export function perceive', '// Store the displayed'],
   ],
   route: [
+    ['control/guidance', 'export function planLocalPath', 'export function planMotion'],
     ['engine/schedule', 'export function schedule', '// Separating-axis'],
     ['planning/junction', 'export function chooseBranch'],
     ['planning/detours', 'export function setDetour'],
@@ -61,13 +79,23 @@ export function sourceFor(key) {
     })
     .join('\n\n');
 }
-export function signalsFor(f, key, prev) {
+export function signalsFor(f, key, prev, next) {
   const c = f.control,
     o = c.obs,
     s = o.evidence,
     p = f.after;
   const fields = {
+    dock: {
+      gear: c.gear,
+      apron_dm: c.dock,
+      pose: p,
+      speedTarget_dm_s: c.target,
+      reverse: c.gear === 'R',
+      actuators: c.actuation,
+    },
     input: {
+      scanTick: f.scanTick,
+      selectedRay: s.example,
       chassis: o.chassis,
       auxiliaryTelemetry: f.readings,
       gps: o.gps,
@@ -92,6 +120,7 @@ export function signalsFor(f, key, prev) {
       obstacle: o.obstacle,
     },
     route: {
+      localPath: c.localPath,
       target: f.target,
       assignment: f.assignment,
       workshop: {
@@ -122,6 +151,9 @@ export function signalsFor(f, key, prev) {
       branchAfter: f.planned,
     },
     control: {
+      motionPlan: c.motionPlan,
+      gear: c.gear,
+      apron_dm: c.dock,
       goal: { x: c.goal.x, y: c.goal.y },
       routePreview_dm: c.preview,
       dx_dm: c.dx,
@@ -160,6 +192,16 @@ export function signalsFor(f, key, prev) {
       stopLatch: f.stopLatch,
     },
     feedback: {
+      nextInput:
+        next?.truck === f.truck && next.tick === f.tick + 1
+          ? {
+              tick: next.tick,
+              speed_dm_s: next.control.obs.speed,
+              steer_rad: next.control.obs.steer,
+              stroke_m: next.mechanism.hoist.before,
+              check: next.checks.feedback,
+            }
+          : null,
       wheel: f.mechanism.wheel,
       previous: prev?.after ?? null,
       input: { x: o.x, y: o.y, a: o.yaw, speed: o.speed, steer: o.steer },
@@ -167,7 +209,13 @@ export function signalsFor(f, key, prev) {
     },
   };
   return JSON.stringify(
-    { tick: f.tick, dt_s: c.dt, ...fields[key], check: f.checks[key] },
+    {
+      truck: f.truck,
+      tick: f.tick,
+      dt_s: c.dt,
+      ...fields[key],
+      check: f.checks[key === 'dock' ? 'control' : key],
+    },
     (k, v) =>
       typeof v === 'number' ? (Number.isFinite(v) ? Number(v.toFixed(8)) : 'unbounded') : v,
     2,

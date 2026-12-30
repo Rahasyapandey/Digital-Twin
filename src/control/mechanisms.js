@@ -64,7 +64,12 @@ export const pistonArea = 0.012,
 export function applyHoist(t, reference, dt) {
   const link = lifts[t.kind ?? 0],
     before = link.strokeAt(t.bed);
-  const permit = t.target === 'dump' && t.route.length === 0 && t.v === 0;
+  const permit =
+    t.target === 'dump' &&
+    t.route.length === 0 &&
+    t.v === 0 &&
+    t.docked === true &&
+    t.bayGranted !== false;
   const target = link.strokeAt(clamp(reference));
   const flowDemand = permit ? ((target - before) * 2 * pistonArea * 60000) / dt : 0;
   const capacity = pumpLitresPerRev * maxPumpRpm;

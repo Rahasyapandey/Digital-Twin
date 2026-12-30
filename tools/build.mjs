@@ -3,6 +3,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 const inspected = [
   'simulation/workflow',
   'control/guidance',
+  'control/docking',
   'sensors/range',
   'sensors/chassis',
   'sensors/gps',
@@ -35,7 +36,10 @@ const result = await build({
   legalComments: 'inline',
 });
 const js = result.outputFiles[0].text.replaceAll('</script', '<\\/script');
-let css = await readFile('src/ui/style.css', 'utf8');
+let css =
+  (await readFile('src/ui/style.css', 'utf8')) +
+  '\n' +
+  (await readFile('src/ui/signal.css', 'utf8'));
 for (const w of [400, 500, 600, 700]) {
   const font = await readFile(
     'node_modules/@fontsource/inter/files/inter-latin-' + w + '-normal.woff2',

@@ -58,8 +58,55 @@ export function mineWorld() {
     new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.7 }),
   );
   group.add(rays);
+  const gravel = new T.DodecahedronGeometry(0.28);
+  const gravelMat = new T.MeshStandardMaterial({ color: 0x44484a, roughness: 1 });
+  const pieces = Array.from({ length: 16 }, (_, i) => {
+    const mesh = new T.Mesh(gravel, gravelMat);
+    mesh.scale.set(1.2 + 0.33 * Math.sin(i), 0.88, 1);
+    group.add(mesh);
+    return mesh;
+  });
+  const status = new T.MeshStandardMaterial({
+    color: 0x141a20,
+    emissive: 0xf09c24,
+    emissiveIntensity: 3.5,
+  });
+  const worklight = new T.MeshStandardMaterial({
+    color: 0xffedd4,
+    emissive: 0xffcd73,
+    emissiveIntensity: 4,
+  });
+  for (const [x, y, h, mat] of [
+    [2331, 1157, 3.64, status],
+    [2409, 1157, 3.64, status],
+    [1445, 957, 16.51, worklight],
+    [2443, 1117, 5.78, worklight],
+    [2443, 1223, 5.78, worklight],
+    [650, 1635, 9.52, worklight],
+  ]) {
+    const lamp = new T.Mesh(new T.BoxGeometry(0.54, 0.5, 0.52), mat);
+    lamp.position.copy(point(x, y, h));
+    group.add(lamp);
+  }
+  function dumpBay(f) {
+    const unit = f.assets.find((a) => a.run.truck.dock || a.run.truck.docked);
+    const r = unit?.frames.at(-1),
+      dock = unit?.run.truck;
+    status.emissive.setHex(
+      dock?.state === 'dumpHold' ? 0xff210b : dock?.docked ? 0x19ff85 : 0xffad2a,
+    );
+    pieces.forEach((mesh, i) => {
+      mesh.visible = !!r && r.cargoBefore > r.after.cargo;
+      if (!mesh.visible) return;
+      const a = (f.ticks / 19 + i * 0.181) % 1;
+      mesh.position.copy(
+        point(2370 + 12 * Math.cos(i * 34), 1160 - 8 * a, 0.35 + 2.04 * (1 - a * a)),
+      );
+    });
+  }
   let last = -1;
   function update(fleet, active) {
+    dumpBay(fleet);
     const current = fleet.assets.find((a) => a.run.truck.state === 'loading')?.run.truck;
     if (last !== (current?.wait ?? 0)) {
       last = current?.wait ?? 0;

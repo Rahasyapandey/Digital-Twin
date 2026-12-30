@@ -244,7 +244,7 @@ export function describe(f, key, wheel) {
           'Load before step',
           n(f.cargoBefore * h.capacity, 2) + ' t',
           b.permit
-            ? 'The truck is stopped at the crusher. The unloading sequence is active.'
+            ? 'The truck is stopped at the dumping bay. The unloading sequence is active.'
             : 'The hoist is locked outside the unloading sequence.',
         ],
         [

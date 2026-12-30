@@ -1,4 +1,5 @@
-import { bindFlow, resetFlow } from './ui/flow.js';
+import { installOperator, drawOperator } from './ui/operator.js';
+import { bindFlow, resetFlow, showTool } from './ui/flow.js';
 import { bindHardware, pickComponent } from './ui/hardware.js';
 import { startLab } from './engine/lab.js';
 import { drawShift, installShift, task } from './ui/shift.js';
@@ -64,6 +65,7 @@ function edited() {
   dirty = true;
 }
 function inspectFrame() {
+  drawOperator(fleet);
   const frames = a.frames;
   const i = reviewIndex ?? frames.length - 1;
   const review = i < frames.length - 1;
@@ -103,7 +105,7 @@ const state = status;
 const option = (id, label) => '<option value="' + id + '">' + label + '</option>';
 const stations = {
   LOAD: 'load',
-  CRUSHER: 'dump',
+  DUMP: 'dump',
   START: 'start',
   NORTH: 'north',
   EAST: 'east',
@@ -215,8 +217,22 @@ function setup() {
     [...new Set(a.channels.map((c) => c.group))].map((g) => option(g, g)).join('');
   $('num').textContent = fleet.assets.reduce((n, b) => n + b.channels.length, 0);
   installShift(() => fleet, select, drawAll);
+  installOperator(
+    () => fleet,
+    (idx, i, f) => {
+      pause(true);
+      if (!savedFleet) select(idx);
+      switchTab('control');
+      showTool('');
+      resetFlow(
+        f.control.dock ? 'Reversing' : f.mechanism.hoist.permit ? 'Hoist rising' : f.control.action,
+      );
+      seek(i);
+    },
+  );
   const viewCode = (key) => {
     proof = key;
+    showTool('frameChecks');
     $('csSource').open = true;
     inspectFrame();
     $('frameChecks').scrollIntoView({ block: 'start' });
@@ -228,8 +244,20 @@ function setup() {
       pause(true);
     },
     refresh: inspectFrame,
+    verify: () => {
+      if (reviewIndex !== null) return inspectFrame();
+      pause(true);
+      advance(fleet);
+      dirty = true;
+      seek(a.frames.length - 2);
+    },
     viewCode,
     next: () => $('csNext').click(),
+    rewind: (frame) => {
+      const i = a.frames.indexOf(frame);
+      if (i !== -1) seek(i);
+      else inspectFrame();
+    },
   });
   select(0);
   view('mine');
@@ -251,12 +279,14 @@ function select(i) {
   drawAll();
 }
 function switchTab(id) {
+  if (id !== 'control') resetFlow();
   if (id !== 'control' && savedFleet) leaveTest();
   reviewIndex = null;
   $('csCatch').value = '';
   const control = id === 'control';
   if (control) {
     resetFlow();
+    showTool('');
     $('csSlot').append($('dispatch'));
   } else {
     dispatchHome.append($('dispatch'));
@@ -290,6 +320,7 @@ function view(m) {
   switchTab('twin');
 }
 function pin(id) {
+  if (['APRON', 'DRILL', 'RING'].includes(id)) return scene.inspectSite(id);
   if (Object.hasOwn(stations, id)) {
     const issue = destinationIssue(a, stations[id]);
     if (issue) return notify(issue);
@@ -427,6 +458,13 @@ function drawScene() {
         el.onpointerleave = () => hover('');
         el.onclick = () => (id.startsWith('rock-') ? $('rock').click() : pin(id));
         $('pins').append(el);
+      }
+      if (['APRON', 'DRILL', 'RING'].includes(id)) {
+        el.textContent = pt.label;
+        el.setAttribute('aria-label', pt.label);
+        el.title = pt.label.includes('OVERVIEW')
+          ? 'Return to mine overview'
+          : 'Inspect ' + pt.label.toLowerCase();
       }
       const truck = id.startsWith('truck');
       if (truck) {
@@ -681,6 +719,7 @@ function drawAll() {
     inspectFrame();
     return;
   }
+  drawOperator(fleet);
   drawFleet();
   drawShift(fleet, a);
   drawController();
@@ -780,28 +819,48 @@ function resize() {
 window.onresize = resize;
 // The junction test has its own asset and clock, using precisely the same
 // advance(), sensor models, route graph and vehicle actuator path.
-function startTest(scenario) {
-  if (!scenario) return;
-  resetFlow();
+function startTest(example) {
+  if (!example) return;
   if (!savedFleet) savedFleet = { fleet, index, paused, rate, inputTick };
+  const [scenario, trigger] = {
+    left: ['bend', 'Left'],
+    right: ['bend', 'Right'],
+    rock: ['rock', 'Brake'],
+    detour: ['rock', 'Reroute'],
+    open: ['open', 'Accelerate'],
+    dumpBay: ['dumpBay', 'Reversing'],
+    tip: ['dumpBay', 'Half lift'],
+    load: ['load', 'Loading'],
+    none: ['none', 'No route'],
+  }[example] || [example, null];
   fleet = startLab(roadAt, savedFleet.fleet.assets[savedFleet.index].p, scenario);
   index = 0;
   a = fleet.assets[0];
   inputTick = -1;
-  reviewIndex = null;
   proof = 'route';
+  reviewIndex = null;
   $('csCatch').value = '';
   $('csTest').value = '';
   rate = 1;
   $('rate').textContent = '1×';
   $('mhSlow').setAttribute('aria-pressed', 'false');
+  // Run the same capture loop as the fleet. Retain a genuine next sample for comparison.
+  if (trigger) {
+    let steps = 0;
+    while (!reachedTrigger(a.frames.at(-1), trigger) && steps++ < 1200) advance(fleet);
+    if (reachedTrigger(a.frames.at(-1), trigger)) {
+      advance(fleet);
+      reviewIndex = a.frames.length - 2;
+    } else notify('Event has not occurred yet. Play to continue.');
+  }
+  showTool('');
+  resetFlow();
   pause(true);
-  pickComponent(
-    { tip: 'lift', load: 'payload', bend: 'steer', rock: 'brake', open: 'drive' }[scenario] ||
-      'perception',
-  );
+  $('labBadge').textContent =
+    'Test · ' + $('csTest').querySelector('option[value="' + example + '"]').textContent;
 }
 function leaveTest() {
+  showTool('');
   if (!savedFleet) return;
   resetFlow();
   const original = savedFleet;
@@ -854,6 +913,8 @@ $('csCatch').onchange = () => {
     Accelerate: 'drive',
     Loading: 'payload',
     Unloading: 'bed',
+    'Half lift': 'pump',
+    'Ore flowing': 'payload',
     'Bed raised': 'bed',
     'Bed down': 'bed',
     'Hoist rising': 'lift',

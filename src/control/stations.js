@@ -6,6 +6,7 @@ import { hypot, abs, angle, toRad, clamp, min, smooth } from '../shared/math.js'
 
 // Check alignment, simulate two bucket loads, tip the bed, and set the next target.
 function travel(truck, next, note) {
+  truck.docked = false;
   truck.route = plan(truck.target, next, 'none');
   truck.target = next;
   truck.wait = truck.s = 0;
@@ -68,10 +69,17 @@ export function park(truck, dt, note) {
     const reference = min(smooth(clamp(q / 2)), smooth(clamp((5 - q) / 1.7)));
     applyHoist(truck, reference, dt);
     if (!truck.hoist.permit) return;
-    truck.cargo = 1 - smooth(clamp((q - 1.3) / 1.8));
+    // Transfer is gated by the measured bed angle. A stopped ram below
+    // the release angle cannot discharge material on elapsed time alone.
+    if (truck.bed >= 0.7 && truck.cargo > 0) {
+      truck.releaseTime = (truck.releaseTime || 0) + dt;
+      truck.cargo = Math.max(0, 1 - smooth(clamp(truck.releaseTime / 1.8)));
+      if (truck.cargo < 1e-7) truck.cargo = 0;
+    }
     truck.delivered = 1 - truck.cargo;
     truck.state = q < 3.3 ? 'tip' : 'lower';
-    if (q >= 5 && truck.bed === 0) {
+    if (q >= 5 && truck.bed === 0 && !truck.cargo) {
+      truck.releaseTime = 0;
       note('Bed down · empty');
       finish(truck, 'start', note);
     }

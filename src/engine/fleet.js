@@ -1,3 +1,4 @@
+import { setupOperator, recordStep } from './operator.js';
 import { headway, schedule, stage, stations, audit } from './schedule.js';
 import { edges, sample, slotPitch } from '../world/route-map.js';
 import { sites, bayBlocked } from '../world/obstacles.js';
@@ -59,6 +60,7 @@ export function newFleet(roadAt, testRun = false, profile = profiles[0]) {
       return a;
     }),
   };
+  setupOperator(fleet);
   for (const a of fleet.assets) Object.defineProperty(a, 'fleet', { value: fleet });
   if (!testRun) {
     for (const a of fleet.assets) {
@@ -123,7 +125,7 @@ export function assignDestination(a, target) {
       a.mission = target;
       t.direct = true;
       if (t.state === 'complete') t.state = 'held';
-      reached(a, target);
+      if (!t.dock) reached(a, target);
       return 'Staying until release';
     }
     a.pending = target;
@@ -255,6 +257,7 @@ export function status(a) {
 }
 export function advance(fleet) {
   fleet.time = ++fleet.ticks * dt;
+
   for (const a of fleet.assets) {
     a.now = fleet.time;
     if (a.run.truck.state === 'complete') {
@@ -264,6 +267,7 @@ export function advance(fleet) {
       a.run.truck.pose = prev.pose;
       a.run.truck.steer = prev.steer;
       a.run.truck.odo = prev.odo;
+      a.run.truck.roll = prev.roll;
       a.run.truck.pumpTurns = prev.pumpTurns;
       updateScene(a, fleet);
       if (!fleet.testRun) stage(a, fleet);
@@ -280,11 +284,12 @@ export function advance(fleet) {
     t.limit = Math.min(a.p.max, a.speedCap === null ? Infinity : a.speedCap / 0.36);
     setDetour(fleet, a);
     t.kind = a.p.kind;
+    t.bayGranted = fleet.zones.dump.owner === a;
     t.ratedKg = a.p.cap * a.p.fill * 1000;
     a.run.step();
     if (t.detourChanged)
       event(a, 'Passing via ' + t.route.find((e) => e.pass)?.pass + ' bay', 'warn');
-    if (a.mission === t.target && (!t.route.length || t.parked)) reached(a, t.target);
+    if (a.mission === t.target && !t.dock && (!t.route.length || t.parked)) reached(a, t.target);
     const frame = capture(a, fleet);
     a.distance += frame.travel;
     const c = t.control;
@@ -299,6 +304,11 @@ export function advance(fleet) {
         a.hauled = false;
         event(a, 'Cycle ' + a.trips + ' complete · workshop', 'ok');
       }
+      if (t.state === 'dumpBay') event(a, 'Dumping bay · apron reserved');
+      if (t.state === 'select') event(a, 'Stopped · shift to reverse');
+      if (t.state === 'reverse') event(a, 'Reversing to dumping bay', 'warn');
+      if (t.state === 'dumpHold') event(a, 'Interlock · ' + c.reason, 'warn');
+      if (t.state === 'docked') event(a, 'Dock confirmed · lift enabled', 'ok');
       if (t.state === 'lower') {
         a.hauled = true;
         a.delivered += a.p.cap * a.p.fill;
@@ -317,6 +327,9 @@ export function advance(fleet) {
     a.frame = c;
     a.values = measure(a, a.now);
     frame.readings = a.values;
+    a.engineTurns = (a.engineTurns || 0) + (a.values.rpm * dt) / 60;
+    frame.engineTurns = a.engineTurns;
+    recordStep(fleet, a, frame, old);
     if (a.lastAction !== c.action) {
       event(
         a,

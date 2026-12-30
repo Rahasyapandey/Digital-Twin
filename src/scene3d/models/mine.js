@@ -1,6 +1,7 @@
-// Deterministic bench mesh and plant equipment. Survey coordinates use dm.
+// Deterministic bench mesh and bay equipment. Survey coordinates use dm.
 // Three.js uses metres, y up. Adjacent outbound and loaded ramps have
 // independent elevations, each flat at its own transfer points.
+import { surface } from '../../view/finish.js';
 import * as T from 'three';
 import { edges, spurs, sample, width, height, slotPitch, stops } from '../../world/route-map.js';
 const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -84,7 +85,7 @@ export function buildMine() {
       const rim = i === 0 || i === nx - 1 || j === 0 || j === ny - 1;
       const onPad =
         (x > 160 && x < 1190 && y >= 1480 && y <= 1800) ||
-        (x >= 888 && x < 1460 && y >= 730 && y <= 1030) ||
+        (x >= 888 && x < 1515 && y >= 730 && y <= 1030) ||
         (x > 2280 && y > 1000 && y < 1390);
       const exposed = onPad ? 0 : clamp((d - 45) / 28);
       const ripple =
@@ -220,25 +221,70 @@ export function buildMine() {
     box(x, 1635, 0, 6, 6, 9, 0x293944, 0);
     box(x, 1635, 9, 23, 8, 0.6, 0xfef7d9, 0);
   }
-  // Tip station, hopper rails and belt to a stockpile.
-  pad(2398, 1190, 184, 237, 0.1, 0x585f66);
+  // Drill pad, crawler tracks, mast, head, stairs and surveyed drill collars.
+  const padBase = -24;
+  box(1445, 922, 0, 114, 175, 0.18, 0x656360, padBase);
+  for (const x of [1413, 1477]) {
+    box(x, 920, 0.18, 13, 75, 1.16, 0x19262f, padBase);
+    for (let k = 0; k < 11; k++) box(x, 887 + k * 6.5, 1.31, 15, 4, 0.22, 0x4f626b, padBase);
+  }
+  box(1445, 920, 1.48, 72, 68, 1.68, 0xe39321, padBase);
+  box(1454, 914, 3.12, 26, 37, 1.83, 0x214658, padBase);
+  box(1454, 914, 4.96, 29, 40, 0.24, 0xffb830, padBase);
+  for (let i = 0; i < 6; i++) box(1422 + i * 3.1, 954, 1.92, 1.55, 1.2, 0.93, 0x21262c, padBase);
+  for (const x of [1434, 1456]) box(x, 957, 0.2, 3, 6, 16.2, 0xffb31e, padBase);
+  for (let i = 0; i < 14; i++) box(1445, 957, 1.1 + i * 1.12, 24, 5, 0.13, 0xfbc154, padBase);
+  box(1445, 964, 0.16, 3, 3, 14, 0xcad0d4, padBase);
+  box(1445, 964, 10.8, 13, 9, 2.2, 0xcb5822, padBase);
+  for (let k = 0; k < 7; k++) box(1398 + k * 15, 990, 0.19, 7, 7, 0.12, 0x1f2830, padBase);
+  // Perimeter chevrons follow the loaded ring outside the usable lane.
+  for (let i = 0; i < 21; i++) {
+    const p = sample(edges[4], 1930 + 85 * i),
+      x = p.x + 53 * Math.sin(p.a),
+      y = p.y - 53 * Math.cos(p.a);
+    box(x, y, 0, 4, 4, 1.75, 0x263343);
+    box(x, y, 1.5, 5, 6, 0.44, 0xffb427);
+  }
+  // Open dumping bay. The painted target is on the ground, clear of the tyre paths.
+  pad(2398, 1190, 184, 237, 0.1, 0x706961);
   for (const x of [2330, 2410]) {
     for (let i = 0; i < 12; i++)
-      box(x, 1080 + i * 17, 0, 7, 16, 0.66, i % 2 ? 0xffbd2d : 0x181f24, 0);
+      box(x, 1080 + i * 17, 0, 7, 16, 0.56, i % 2 ? 0xffb032 : 0x181f24, 0);
+    pad(x + (x < 2370 ? 10 : -10), 1173, 1.6, 191, 0.17, 0xf3e3b2);
   }
-  box(2472, 1200, 0, 83, 112, 5.4, 0x535864, 0);
-  box(2472, 1200, 5.4, 100, 121, 0.6, 0xf4aa20, 0);
-  box(2472, 1200, 6, 86, 106, 0.12, 0x18222a, 0);
-  for (let k = 0; k < 9; k++) box(2472, 1156 + k * 11, 6.16, 86, 2, 0.18, 0x687881, 0);
-  box(2487, 1327, 2.5, 37, 152, 0.8, 0x262f38, 0);
-  for (let k = 0; k < 7; k++) box(2487, 1260 + k * 20, 3.32, 38, 3, 0.21, 0xe9a533, 0);
-  for (const k of [-1, 0, 1]) pile(2470 + k * 35, 1450 + k * 23, 72, 6 + rand() * 2, 0, 0x31373d);
+  for (const y of [1141, 1163]) pad(2370, y, 54, 1.8, 0.19, 0xffbb33);
+  for (let k = 0; k < 5; k++) pad(2347 + k * 11.5, 1152, 5, 1.8, 0.19, 0xffdc50);
+  for (let i = 0; i < 2; i++) {
+    box(2443, 1117 + 106 * i, 0, 4, 4, 5.5, 0x364255, 0);
+    box(2443, 1117 + 106 * i, 5.45, 19, 5, 0.6, 0xfaf3ca, 0);
+  }
+  for (const x of [2331, 2409]) {
+    box(x, 1154, 0, 3, 3, 3.3, 0x536772, 0);
+    box(x, 1154, 3.26, 6, 6, 0.74, 0x232f39, 0);
+  }
+  for (let i = 0; i < 18; i++)
+    pile(2478 + rand() * 52, 1055 + rand() * 286, 28 + rand() * 30, 2 + rand() * 4, 0, 0x51483e);
   // Blasted ore beside the excavation face.
   for (let i = 0; i < 55; i++)
     pile(1275 + rand() * 120, 875 + rand() * 107, 16 + rand() * 30, 2 + rand() * 4, -24, 0x33383e);
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(P, 3));
   geo.setAttribute('color', new T.Float32BufferAttribute(C, 3));
-  group.add(new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })));
+  const uv = new Float32Array((P.length / 3) * 2);
+  for (let i = 0, j = 0; i < P.length; i += 3) {
+    uv[j++] = (P[i] + 0.38 * P[i + 1]) * 0.32;
+    uv[j++] = (P[i + 2] + 0.57 * P[i + 1]) * 0.32;
+  }
+  geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  const rock = new T.MeshStandardMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+    roughness: 0.98,
+    metalness: 0.025,
+    ...surface('rock'),
+  });
+  rock.color.setScalar(0.81);
+  group.add(new T.Mesh(geo, rock));
   return { group, point };
 }

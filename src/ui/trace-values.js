@@ -17,6 +17,7 @@ const mm = (v) => n(v * 1000, 2) + ' mm';
 export const axis = (v) => (v > 0 ? 'right' : 'left');
 export const heading = (p) => (450 + p.a * D) % 360;
 export function activeBranch(f, choice) {
+  if (f.control.dock) return 'drive';
   if (choice !== 'auto') return choice;
   if (f.mechanism.hoist.permit) return 'lift';
   if (f.control.holding || f.control.target === 0) return 'drive';
@@ -55,6 +56,65 @@ export function describeFrame(f, stage, mode) {
   const drive = mode === 'drive',
     lift = mode === 'lift';
   const result = (title, why, rows, proof) => ({ title, why, rows, proof });
+  if (c.dock) {
+    const d = c.dock;
+    return [
+      result(
+        'Read apron sensors',
+        'GPS gives the rear position relative to the bay. Rear LiDAR measures obstacles independently.',
+        [
+          ['Rear beam', m(d.rear)],
+          ['Rear reference', m(d.referenceGap)],
+          ['Lateral error', m(d.lateral)],
+          ['Heading error', deg(d.skew * D)],
+        ],
+        'dock',
+      ),
+      result(
+        'Check apron clearance',
+        d.blocked ||
+          'The controller checks the reservation, alignment and travel direction before enabling motion.',
+        [
+          ['Reservation', d.granted ? 'Granted' : 'Waiting'],
+          ['Aligned', d.aligned ? 'Yes' : 'No'],
+          ['Scan', s.quality],
+          ['Reverse minimum', '1.60 m'],
+        ],
+        'dock',
+      ),
+      result(
+        c.reason,
+        'A stop precedes reverse. The speed target falls with distance to the selected mark.',
+        [
+          ['Gear', c.gear],
+          ['Remaining', m(d.remaining)],
+          ['Target', speed(c.target)],
+          ['Applied brake', pct(c.brake)],
+        ],
+        'dock',
+      ),
+      result(
+        'Apply signed travel',
+        'The motors supply wheel force. Reverse changes the sign of integrated travel.',
+        [
+          ['Force', n(v.tractiveN / 1000) + ' kN'],
+          ['Brake', bar(v.brakeBar)],
+          ['Movement', mm(f.travel * (c.gear === 'R' ? -1 : 1))],
+        ],
+        'actuator',
+      ),
+      result(
+        'Check the docking mark',
+        'The controller requires a complete stop and a rear reference within 15 mm of the 0.60 m mark.',
+        [
+          ['Rear reference', m(p.y - 32 * Math.sin(p.a) - 1152, 4)],
+          ['Speed', speed(p.speed)],
+          ['Docked', p.docked ? 'Yes' : 'No'],
+        ],
+        'dock',
+      ),
+    ][stage];
+  }
   const close = Boolean(o.obstacle);
   const speedCause =
     c.holding || o.noRoute
@@ -73,15 +133,15 @@ export function describeFrame(f, stage, mode) {
     if (lift)
       return result(
         'Read the hoist sensors',
-        'The unloading sequence needs a truck stopped at the crusher. The controller uses the measured stroke from the previous step.',
+        'The unloading sequence needs a truck stopped at the dumping bay. The controller uses the measured stroke from the previous step.',
         [
           [
             'Station',
             f.target === 'dump' && !f.path.length
-              ? 'Crusher'
+              ? 'Dumping bay'
               : f.target === 'dump'
                 ? 'En route'
-                : 'Away from crusher',
+                : 'Away from bay',
           ],
           ['Encoder speed', speed(o.speed)],
           ['Previous bed angle', bearing(f.bedBefore * 48)],

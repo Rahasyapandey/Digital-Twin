@@ -35,3 +35,49 @@ import { startLab } from '../src/engine/lab.js';
 const bend = startLab(() => true, profiles[0], 'bend');
 for (let i = 1; i < 500; i++) advance(bend);
 writeFileSync('examples/steering-frames.csv', frameCsv(bend.assets[0].frames) + '\n');
+import { shiftCsv } from '../src/engine/operator.js';
+const dumpBay = startLab(() => true, profiles[0], 'dumpBay'),
+  sequence = [];
+for (let i = 0; i < 820; i++) {
+  const r = dumpBay.assets[0].frames.at(-1);
+  if (!r.ok) throw Error('Unexpected validation failure at dumping frame ' + r.tick);
+  sequence.push(r);
+  if (i < 819) advance(dumpBay);
+}
+writeFileSync('examples/dump-cycle.csv', frameCsv(sequence) + '\n');
+writeFileSync('examples/dump-shift.csv', shiftCsv(dumpBay) + '\n');
+
+// Match the seven displayed handoffs with the braking tick in junction-frames.
+import { signalPath } from '../src/ui/signal.js';
+const selected = frames.findIndex((r) => r.control.action === 'Brake');
+const trace = signalPath(frames[selected], frames[selected + 1]);
+const rows = [
+  [
+    'truck',
+    'frame',
+    'scan',
+    'module',
+    'input',
+    'output',
+    'recipient',
+    'explanation',
+    'calculation',
+  ],
+  ...trace.rows.map((row) => [
+    frames[selected].truck,
+    frames[selected].tick,
+    frames[selected].scanTick,
+    row.name,
+    row.input.value,
+    row.output.value,
+    row.recipient,
+    row.why,
+    row.math,
+  ]),
+];
+writeFileSync(
+  'examples/braking-trace.csv',
+  rows
+    .map((line) => line.map((v) => '"' + String(v).replaceAll('"', '""') + '"').join(','))
+    .join('\n') + '\n',
+);

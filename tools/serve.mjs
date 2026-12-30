@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 createServer(async (req, res) => {
-  if (!['/', '/index.html'].includes(req.url)) {
+  if (!['/', '/index.html'].includes(req.url.split('?')[0])) {
     res.writeHead(404).end();
     return;
   }

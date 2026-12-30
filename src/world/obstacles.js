@@ -13,7 +13,7 @@ const sections = [
   ['east', 'East climb', 4, 1339, 'East'],
   ['west', 'West climb', 4, 3589, 'West'],
   ['north', 'North rim', 4, 4892, 'North'],
-  ['bend', 'Crusher approach', 4, 6210],
+  ['bend', 'Dumping bay approach', 4, 6210],
   ['return', 'Return road', 5, 470],
   ['yard', 'Yard approach', 5, 1950],
 ];

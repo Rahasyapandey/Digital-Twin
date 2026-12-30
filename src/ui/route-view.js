@@ -75,7 +75,7 @@ export function drawRoute(canvas, f) {
     [0, true, 'Workshop', -12],
 
     [3, false, 'Excavation', 14],
-    [4, false, 'Unloading', -13],
+    [4, false, 'Dumping bay', -13],
   ]) {
     const p = edges[idx].pts.at(first ? 0 : -1);
     dot(p, 4, '#0c151f');
@@ -120,7 +120,7 @@ export function drawRoute(canvas, f) {
   g.lineTo(12, 4);
   g.fill();
   g.restore();
-  if (!f.control.holding) {
+  if (!f.control.holding && !f.control.dock) {
     dot(goal, 4, '#0c151f');
     dot(goal, 2.6, '#77dfff');
   }

@@ -4,7 +4,7 @@ const scenarios = {
   block: { label: 'Rock in lane', rock: [1442, 1580] },
   dust: { label: 'Dust + rock', rock: [1442, 1580], dust: true },
 };
-const station = { load: 'Excavation', dump: 'Unloading bay', start: 'Workshop' };
+const station = { load: 'Excavation', dump: 'Dumping bay', start: 'Workshop' };
 const titles = {
   drive: 'In transit',
   brake: 'Braking',

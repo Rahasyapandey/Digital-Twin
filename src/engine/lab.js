@@ -1,3 +1,4 @@
+import { enterDumpBay } from '../control/docking.js';
 import { newFleet, advance, toggleSite } from './fleet.js';
 import { edges, sample } from '../world/route-map.js';
 
@@ -11,13 +12,14 @@ export function startLab(roadAt, p, scenario) {
     bay: ['main', 'bypass'],
     none: ['main', 'bypass', 'southBay'],
     tour: ['main', 'bypass', 'east', 'north', 'west'],
+    dumpBay: [],
     tip: [],
     load: [],
     bend: [],
   };
   if (!Object.hasOwn(sites, scenario)) throw new Error('Unknown test');
-  if (scenario === 'tip' || scenario === 'load') {
-    const tip = scenario === 'tip',
+  if (scenario === 'tip' || scenario === 'load' || scenario === 'dumpBay') {
+    const tip = scenario !== 'load',
       edge = edges[tip ? 4 : 3];
     Object.assign(t, {
       route: [],
@@ -26,9 +28,11 @@ export function startLab(roadAt, p, scenario) {
       state: tip ? 'tip' : 'ready',
       target: edge.to,
       cargo: tip ? 1 : 0,
+      docked: scenario === 'tip',
       nextScan: 0,
     });
   }
+  if (scenario === 'dumpBay') enterDumpBay(t);
   if (scenario === 'bend') {
     const e = edges[3];
     Object.assign(t, { route: [e], s: 40, pose: sample(e, 40), nextScan: 0 });

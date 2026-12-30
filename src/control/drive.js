@@ -1,3 +1,4 @@
+import { enterDumpBay } from './docking.js';
 import { routeDistance } from '../planning/destination.js';
 import { applyJunction } from '../planning/junction.js';
 import { station } from '../world/scenarios.js';
@@ -66,7 +67,8 @@ export function drive(t, dt, autoRoute, note, rescan) {
       t.v = 0;
       t.wait = 0;
       note(station[t.target] + ' reached');
-      park(t, dt, note);
+      if (t.target === 'dump' && t.cargo > 0) enterDumpBay(t);
+      else park(t, dt, note);
     }
   }
 }

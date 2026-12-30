@@ -177,6 +177,8 @@ test('Missing a parking entrance routes to its next pass', () => {
   assert.ok(releaseDestination(a));
   assert.equal(t.target, 'dump');
   run(f, 6);
+  assert.ok(t.dock);
+  for (let i = 0; i < 600 && t.state !== 'tip'; i++) advance(f);
   assert.equal(t.state, 'tip');
 });
 test('A next-free-bay request skips reserved bays and needs an explicit release', () => {
@@ -196,7 +198,7 @@ for (const key of ['start', 'load', 'dump']) {
   test(key + ' retains its assignment through arrival, bed service and a stationary hold', () => {
     const [f, a, t] = approach(key);
     assignDestination(a, key);
-    run(f, 19);
+    run(f, key === 'dump' ? 25 : 19);
     holding(a, key);
     assert.equal(t.cargo, key === 'load' ? 1 : 0);
     assert.equal(t.bed, 0);
@@ -218,6 +220,8 @@ for (const key of ['start', 'load', 'dump']) {
 test('Sending and releasing the unloading stop during tipping never interrupts the bed', () => {
   const [f, a, t] = approach('dump', 40);
   run(f, 4);
+  assert.ok(t.dock);
+  for (let i = 0; i < 600 && t.state !== 'tip'; i++) advance(f);
   assert.equal(t.state, 'tip');
   assignDestination(a, 'dump');
   assert.equal(a.arrival.target, 'dump');

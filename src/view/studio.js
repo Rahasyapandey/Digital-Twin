@@ -1,3 +1,4 @@
+import { finish } from './finish.js';
 import * as T from 'three';
 import { vehicle } from './vehicle.js';
 import { software } from './fallback.js';
@@ -140,7 +141,17 @@ export function studio(canvas, assets, roadAt, callbacks) {
     picking = true,
     pressed;
   const target = new T.Vector3();
+  let site;
+  function inspectSite(key) {
+    if (site === key) return reset();
+    site = key;
+    yaw = key === 'APRON' ? -0.71 : key === 'DRILL' ? 0.83 : 0.25;
+    pitch = key === 'DRILL' ? 0.51 : 0.67;
+    zoom = 1;
+    callbacks.invalidate();
+  }
   function reset() {
+    site = null;
     yaw = mode === 'truck' ? -0.72 : 0;
     pitch = mode === 'truck' ? 0.32 : mode === 'mine' ? 1.012 : 0.55;
     zoom = 1;
@@ -182,7 +193,9 @@ export function studio(canvas, assets, roadAt, callbacks) {
     });
     return images;
   }
-  const previews = thumbs();
+  const previews = thumbs(),
+    drawFinished = finish(render);
+  if (render.soft) canvas.style.filter = 'saturate(1.13) contrast(1.04)';
   render.setPixelRatio(render.soft ? 1 : Math.min(1.75, devicePixelRatio || 1));
   function draw() {
     const rect = canvas.getBoundingClientRect();
@@ -229,19 +242,32 @@ export function studio(canvas, assets, roadAt, callbacks) {
     } else {
       mine.update(callbacks.fleet, active);
       if (mode === 'mine') {
-        target.set(0, -5, 1);
-        view(yaw, pitch, Math.max(368, 530 / cam.aspect) * zoom);
+        if (site) {
+          const [x, y, z, dist] = {
+            APRON: [2385, 1190, 1.2, 39],
+            DRILL: [1405, 914, 5.2, 40],
+            RING: [795, 310, 2.3, 81],
+          }[site];
+          target.copy(mine.point(x, y, z));
+          view(yaw, pitch, Math.max(dist, (dist * 1.36) / cam.aspect) * zoom);
+        } else {
+          target.set(0, -5, 1);
+          view(yaw, pitch, Math.max(368, 530 / cam.aspect) * zoom);
+        }
       } else {
         target.copy(models[index].root.position);
         target.y += 1.65;
         if (t.target === 'load' && !t.route.length) {
           target.copy(mine.point(1172, 838, 2.2));
           view(yaw + 1.18, 0.22 + pitch, Math.max(37, 45 / cam.aspect) * zoom);
+        } else if (t.dock || t.docked) {
+          target.copy(mine.point(2390, 1190, 2.7));
+          view(yaw - 1.03, pitch + 0.045, Math.max(29, 37 / cam.aspect) * zoom);
         } else
           view(yaw - t.pose.a - PI / 2 + 0.17, pitch + 0.15, Math.max(21, 26 / cam.aspect) * zoom);
       }
     }
-    render.render(scene, cam);
+    drawFinished(scene, cam);
     if (inspection) {
       for (const s of models[index].spots) {
         const world = s.owner.localToWorld(s.pos.clone());
@@ -265,10 +291,17 @@ export function studio(canvas, assets, roadAt, callbacks) {
           label: assets[i].p.id,
         }),
       );
+      if (site) {
+        points.push({ x: w / 2, y: 36, visible: true, id: site, label: '← MINE OVERVIEW' });
+        return points;
+      }
       for (const [x, y, label, name] of [
         [stops.load.x, 965, 'LOAD', 'EXCAVATION'],
         [682, 1730, 'START', 'WORKSHOP'],
-        [2314, 1030, 'CRUSHER', 'UNLOADING'],
+        [2325, 1060, 'DUMP', 'DUMPING BAY'],
+        [2380, 1355, 'APRON', 'BAY VIEW'],
+        [1485, 918, 'DRILL', 'DRILL PAD'],
+        [803, 335, 'RING', 'PIT RING'],
       ])
         points.push({ ...project(mine.point(x, y, 7)), label: name, id: label });
       if (w > 545) {
@@ -359,6 +392,7 @@ export function studio(canvas, assets, roadAt, callbacks) {
   reset();
   return {
     draw,
+    inspectSite,
     set,
     reset,
     scale,

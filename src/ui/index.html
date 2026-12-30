@@ -29,6 +29,8 @@
         ><button id="rate" title="Change simulation speed">1×</button
         ><button id="restart" aria-label="Restart simulation" title="Restart simulation">
           <i data-i="restart"></i></button
+        ><button id="opOpen" title="Operator report" aria-label="Open operator report">
+          <i data-i="log"></i><span>Operator</span><b id="opBadge">0</b></button
         ><button id="export" title="Download rolling fleet CSV" aria-label="Export CSV">
           <i data-i="download"></i><span>Export CSV</span>
         </button>
@@ -71,7 +73,7 @@
                   </optgroup>
                   <optgroup label="Service stops">
                     <option value="load">Excavation</option>
-                    <option value="dump">Unloading</option>
+                    <option value="dump">Dumping bay</option>
                     <option value="start">Workshop</option>
                   </optgroup>
                 </select>
@@ -118,7 +120,7 @@
           </div>
           <div id="cycleStrip" class="panel">
             <strong id="cycleNumber"></strong><span>Workshop</span><span>Excavation</span
-            ><span>Unloading</span><span>Return</span>
+            ><span>Dumping bay</span><span>Return</span>
           </div>
           <div id="metrics"></div>
         </section>
@@ -179,7 +181,7 @@
           <div class="shiftTop"><span id="waitingCount"></span><span id="doneTrips"></span></div>
           <div class="zoneRow">Next departure<b id="nextTruck"></b></div>
           <div class="zoneRow">Excavation<b id="slot-load"></b></div>
-          <div class="zoneRow">Unloading<b id="slot-dump"></b></div>
+          <div class="zoneRow">Dumping bay<b id="slot-dump"></b></div>
           <div class="measurePair">
             <div title="Nearest two truck centres right now">Closest pair<b id="closest"></b></div>
             <div title="Overlaps of simulated truck footprints this shift">

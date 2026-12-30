@@ -25,7 +25,7 @@ export function task(a) {
   if (a.request || a.mission || a.pending)
     return locations[a.pending || a.mission] || 'Bay requested';
   if (t.noRoute) return 'Road blocked';
-  return ['Workshop', 'Excavation', 'Unloading', 'Returning'][phase(a)];
+  return ['Workshop', 'Excavation', 'Dumping bay', 'Returning'][phase(a)];
 }
 export function installShift(getFleet, select, draw) {
   const dialog = document.createElement('dialog');

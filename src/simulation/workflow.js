@@ -1,3 +1,4 @@
+import { dockStep } from '../control/docking.js';
 import { applyActuators } from '../control/actuators.js';
 import { edges, sample } from '../world/route-map.js';
 import { scenarios } from '../world/scenarios.js';
@@ -89,7 +90,8 @@ export function createSimulation(mode, roadAt, autoRoute = true) {
       cargoBefore: truck.cargo,
     };
     // 2. Move along the assigned route or handle the current station.
-    if (truck.route.length) drive(truck, dt, autoRoute, note, scan);
+    if (truck.dock) dockStep(truck, dt, note);
+    else if (truck.route.length) drive(truck, dt, autoRoute, note, scan);
     else {
       park(truck, dt, note);
       truck.control = command(truck, observe(truck), dt, 0, true);
@@ -98,6 +100,10 @@ export function createSimulation(mode, roadAt, autoRoute = true) {
 
     // 3. Measure the resulting motion, then persist the current CSV sample.
     truck.pumpTurns = (truck.pumpTurns || 0) + ((truck.hoist?.rpm || 0) * dt) / 60;
+    const gear = truck.control.gear ?? (truck.control.holding ? 'N' : 'D');
+    truck.control.gear = truck.gear = gear;
+    truck.roll =
+      (truck.roll ?? truck.odo ?? 0) + (gear === 'R' ? -1 : 1) * truck.control.actuation.distance;
     truck.odo = (truck.odo || 0) + truck.control.actuation.distance;
     updateMotion(truck, previousSpeed, previousHeading, dt);
     if (truck.t >= truck.timeSample || truck.state === 'complete') {

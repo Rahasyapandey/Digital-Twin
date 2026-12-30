@@ -1,6 +1,6 @@
 import { designs, steeringRatio } from '../control/mechanisms.js';
 
-// Ideal sensors for the no-slip plant. The encoder supplies angular rate.
+// Ideal sensors for the no-slip truck. The encoder supplies angular rate.
 // Whole pulse counts are logged separately and never differentiated at low speed.
 export function readChassis(t) {
   const radius = designs[t.kind ?? 0].radius;

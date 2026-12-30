@@ -74,7 +74,7 @@ export function software(canvas) {
           bottom = Math.min(h - 1, Math.floor(Math.max(y, q[4], q[7])));
         if (lo > hi || top > bottom) continue;
         let br = 0.87;
-        if (geo.attributes.normal)
+        if (geo.attributes.normal && !colors)
           br =
             0.53 +
             0.54 *

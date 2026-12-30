@@ -1,0 +1,656 @@
+/* The controller is one work surface. Camera, trace and vehicle time are independent. */
+#control {
+  max-width: 1680px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px clamp(14px, 2vw, 35px) 18px;
+}
+.deskTop,
+.signalHead,
+.sceneTop,
+.sceneBottom,
+#signalActions,
+.orbitTools,
+.frameBar,
+#csOptions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.deskTop h1 {
+  margin-right: 4px;
+}
+#control .deskTop #labBadge {
+  color: var(--mint);
+  font-weight: 540;
+  font-size: 12px;
+}
+#control .deskTop #csTest {
+  margin-left: auto;
+  width: 185px;
+  min-width: 0;
+  max-width: 100%;
+  color: #8de5f8;
+  border: 1px solid #325563;
+  background: #102531;
+}
+#control .deskTop #moreTools {
+  width: 120px;
+  min-width: 0;
+}
+#control .deskTop #csTruck {
+  width: 90px;
+}
+#control .deskTop select:not(#destination),
+#control #sceneSelect {
+  border-radius: 8px;
+  height: 36px;
+  font-size: 13px;
+  padding-left: 10px;
+}
+.signalDesk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(338px, 28.4vw, 438px);
+  gap: 14px;
+  min-width: 0;
+}
+.signalLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+#control .signalScene {
+  position: relative;
+  min-height: clamp(310px, calc(100dvh - 442px), 780px);
+  flex: 1;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% 53%, #23435888, #101c29cc 66%, #0d1721 97%),
+    linear-gradient(#3450694f 1px, transparent 1px),
+    linear-gradient(90deg, #3450694f 1px, transparent 1px), #101d2a;
+  background-size:
+    100% 100%,
+    36px 36px,
+    36px 36px,
+    100% 100%;
+  border: 1px solid #2c4659;
+}
+#control .signalScene:before {
+  content: '';
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 62%;
+  height: 24%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, #0008, transparent 69%);
+  filter: blur(10px);
+  z-index: -1;
+}
+.sceneTop,
+.sceneBottom,
+.signalHead {
+  justify-content: space-between;
+}
+.sceneTop,
+.sceneBottom {
+  position: absolute;
+  left: 20px;
+  right: 17px;
+  z-index: 2;
+  pointer-events: none;
+}
+.sceneTop {
+  top: 16px;
+  align-items: flex-start;
+}
+.sceneBottom {
+  bottom: 14px;
+}
+#control #sceneSelect {
+  pointer-events: auto;
+  min-width: 0;
+  max-width: 44%;
+  width: 145px;
+  height: 33px;
+  background: #101d2bf2;
+  font-size: 12px;
+}
+#control #partTitle {
+  margin-top: 5px;
+  font-size: 19px;
+  letter-spacing: -0.4px;
+}
+#sceneKicker {
+  color: var(--gold);
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 680;
+}
+#modelSpace {
+  position: absolute;
+  inset: 13px 0 22px;
+  z-index: 1;
+}
+#signalModel {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#signalModel:active {
+  cursor: grabbing;
+}
+#spaceLegend {
+  font-size: 11px;
+  color: #9fbacf;
+  line-height: 1.46;
+  text-shadow: 0 1px 3px black;
+}
+.orbitTools {
+  pointer-events: auto;
+  background: #0a1823d9;
+  border: 1px solid #2a4356;
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+.orbitTools button {
+  width: 30px;
+  height: 27px;
+  border-radius: 5px;
+  color: #bad2e7;
+}
+.orbitTools button:hover,
+#moduleCode:hover {
+  background: #294459;
+  color: #fff;
+}
+.signalChain {
+  padding: 18px 15px 15px;
+  display: flex;
+  flex-direction: column;
+  background: #101b28;
+}
+.signalChain .signalHead {
+  padding: 0 5px 13px;
+  border-bottom: 1px solid #253749;
+}
+#control .signalHead h2 {
+  font-size: 17px;
+  letter-spacing: -0.42px;
+}
+#frameRef {
+  font-size: 12px;
+  font-weight: 580;
+  color: #a7c2d8;
+}
+#signalStages {
+  display: grid;
+  flex: auto;
+  grid-template-rows: repeat(7, minmax(58px, 1fr));
+  padding: 8px 0;
+}
+#signalStages button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  justify-content: flex-start;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  padding: 6px 10px;
+  transition: background 0.17s;
+}
+#signalStages button > i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  background: #182839;
+  border: 1px solid #30465a;
+  border-radius: 50%;
+  color: #83a3bb;
+  z-index: 2;
+}
+#signalStages button:not(:last-child):after {
+  content: '';
+  position: absolute;
+  left: 27px;
+  width: 1px;
+  background: #3a5265;
+  height: calc(100% + 2px);
+  top: 50%;
+  pointer-events: none;
+  z-index: 1;
+}
+#signalStages button > span {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+#signalStages button b {
+  font-size: 14px;
+  font-weight: 590;
+  color: #dce8f4;
+}
+#signalStages button small {
+  font-size: 12px;
+  line-height: 1.24;
+  color: #91a8be;
+}
+#signalStages button > svg {
+  margin-left: auto;
+  color: #496276;
+}
+#signalStages button:hover {
+  background: #182838;
+}
+#signalStages button.passed > i {
+  color: #68e2c2;
+  border-color: #34766f;
+  background: #103333;
+}
+#signalStages button.passed:after {
+  background: #43c9ae;
+}
+#signalStages button[aria-pressed='true'] {
+  background: linear-gradient(90deg, #342d1e, #27241b);
+  border-color: #795923;
+}
+#signalStages button[aria-pressed='true'] > i {
+  background: #ffbf37;
+  border-color: #ffbf37;
+  color: #2a200c;
+  box-shadow: 0 0 16px #ffb72b2b;
+}
+#signalStages button[aria-pressed='true'] b,
+#signalStages button[aria-pressed='true'] > svg {
+  color: var(--gold);
+}
+#signalStages button[aria-pressed='true'] small {
+  color: #f2d190;
+}
+#signalActions {
+  border-top: 1px solid #253749;
+  gap: 8px;
+  padding-top: 13px;
+}
+#signalActions button {
+  flex: 1;
+  min-width: 0;
+  height: 37px;
+  font-size: 12px;
+  padding: 0 5px;
+}
+#signalActions #traceNext {
+  flex: 1.25;
+}
+#signalActions button svg {
+  width: 15px;
+  height: 15px;
+}
+.signalRead {
+  padding: 15px 21px;
+  background: #111d2a;
+}
+#moduleTitle {
+  color: #f4f8fc;
+}
+#moduleCode {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: transparent;
+  color: #a6c6dc;
+  font-size: 12px;
+  gap: 6px;
+}
+.handoff {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr);
+  gap: 18px;
+  margin: 11px 0 12px;
+  align-items: center;
+}
+.handoff > div {
+  display: grid;
+  gap: 6px;
+}
+.handoff small {
+  font-size: 11px;
+  font-weight: 550;
+  color: #9fb3c7;
+}
+.handoff strong {
+  font-size: clamp(16px, 1.45vw, 23px);
+  letter-spacing: -0.5px;
+  color: #ecf5ff;
+  font-weight: 620;
+}
+.handoff > div:last-child strong {
+  color: var(--cyan);
+}
+.handoff i {
+  display: grid;
+  place-items: center;
+  background: #1b3646;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  color: #64dbeb;
+}
+#moduleWhy,
+#moduleMath {
+  font-size: 13px;
+  color: #b1c5d9;
+  line-height: 1.5;
+}
+#moduleDetail summary {
+  cursor: pointer;
+  color: #8eb7d2;
+  font-size: 12px;
+  margin-top: 9px;
+  font-weight: 560;
+}
+#moduleMath {
+  margin-top: 6px;
+  color: #d8e6f2;
+}
+.frameBar {
+  border-radius: 10px;
+  padding: 10px 14px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.frameBar .csTime {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  flex: 0 0 auto;
+  margin: 0 9px;
+  min-width: 130px;
+}
+.frameBar .csTime strong {
+  font-size: 12px;
+}
+.frameBar .csTime span {
+  font-size: 11px;
+}
+#control .frameBar #csSeek {
+  flex: 1;
+  min-width: 85px;
+  width: auto;
+}
+#control .frameBar #csNext {
+  background: #1b3141;
+  color: #bde5f9;
+  border-color: #39556b;
+}
+#inspectTools {
+  min-width: 0;
+  scroll-margin-top: 12px;
+}
+#inspectTools .toolTop {
+  padding: 0 5px 12px;
+}
+#csOptions {
+  flex-wrap: wrap;
+  padding: 16px;
+  gap: 15px;
+}
+#control #csOptions #csSlot {
+  display: block;
+  width: auto;
+  flex: 0 1 auto;
+}
+#csOptions #dispatch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+@media (max-height: 800px) and (min-width: 901px) {
+  #control {
+    padding-top: 10px;
+    gap: 10px;
+  }
+  .signalLeft {
+    gap: 10px;
+  }
+  .signalRead {
+    padding: 10px 17px;
+  }
+  .signalChain {
+    padding: 13px;
+  }
+  #signalStages {
+    grid-template-rows: repeat(7, minmax(53px, 1fr));
+    padding: 6px 0;
+  }
+  #signalStages button {
+    padding: 5px 9px;
+  }
+  #signalStages button:not(:last-child):after {
+    left: 26px;
+  }
+  #signalStages button > span {
+    gap: 3px;
+  }
+  .handoff {
+    margin: 6px 0 8px;
+  }
+  .frameBar {
+    padding: 7px 13px;
+  }
+  #control .signalScene {
+    min-height: clamp(278px, calc(100dvh - 397px), 435px);
+  }
+}
+@media (max-width: 1100px) {
+  #control .deskTop #labBadge {
+    max-width: 150px;
+    font-size: 11px;
+  }
+  .signalDesk {
+    grid-template-columns: minmax(0, 1fr) 310px;
+  }
+  .signalChain {
+    padding: 13px 10px;
+  }
+  .signalRead {
+    padding: 13px 15px;
+  }
+  #signalStages button {
+    gap: 11px;
+  }
+  #signalStages button small {
+    font-size: 11.5px;
+  }
+  .handoff {
+    gap: 8px;
+  }
+}
+@media (max-width: 900px) {
+  .deskTop {
+    flex-wrap: wrap;
+  }
+  #control .deskTop #labBadge {
+    max-width: none;
+    order: 8;
+    flex: 1 1 100%;
+  }
+  .signalDesk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #control .signalScene {
+    min-height: clamp(295px, 43vh, 495px);
+  }
+  #signalStages {
+    grid-template-rows: repeat(7, minmax(52px, auto));
+  }
+  .frameBar {
+    order: 0;
+  }
+  #signalActions button {
+    height: 36px;
+  }
+  .signalChain {
+    padding: 14px;
+  }
+  #control .frameBar #csSeek {
+    order: 10;
+    flex: 1 1 100%;
+  }
+}
+@media (max-width: 650px) {
+  #control {
+    padding: 12px;
+    gap: 10px;
+  }
+  .signalDesk,
+  .signalLeft {
+    gap: 10px;
+  }
+  #control .deskTop #csTruck {
+    margin-left: auto;
+  }
+  #control .deskTop #csTest {
+    width: auto;
+    flex: 1 1 53%;
+    margin-left: 0;
+    font-size: 12px;
+  }
+  #control .deskTop #moreTools {
+    width: 108px;
+    font-size: 12px;
+  }
+  #csExit {
+    order: 5;
+  }
+  #control .deskTop #labBadge {
+    flex-basis: 48%;
+  }
+  #control .signalScene {
+    min-height: 281px;
+  }
+  .sceneTop,
+  .sceneBottom {
+    left: 12px;
+    right: 10px;
+  }
+  .sceneBottom {
+    bottom: 8px;
+  }
+  .sceneTop {
+    top: 10px;
+  }
+  #control #sceneSelect {
+    max-width: 40%;
+    font-size: 11px;
+    width: 120px;
+  }
+  #control #partTitle {
+    font-size: 15px;
+  }
+  #sceneKicker {
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+  #spaceLegend {
+    font-size: 10px;
+  }
+  #modelSpace {
+    inset: 28px 0;
+  }
+  .handoff strong {
+    font-size: 15px;
+  }
+  .handoff {
+    grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr);
+  }
+  .handoff i {
+    width: 22px;
+    height: 22px;
+  }
+  .frameBar .csTime {
+    order: 5;
+    flex: 1 1 50%;
+    margin: 0;
+  }
+  #control .frameBar .csBtn {
+    padding: 5px 9px;
+  }
+  #csNow {
+    order: 6;
+  }
+  #moduleWhy,
+  #moduleMath {
+    font-size: 12px;
+  }
+  #csOptions #dispatch {
+    gap: 7px;
+  }
+}
+#sampleTag {
+  display: inline-block;
+  color: #a1cfe6;
+  background: #102231e8;
+  border: 1px solid #2d4a62;
+  border-radius: 6px;
+  padding: 4px 7px;
+  font-size: 11px;
+  margin-top: 9px;
+  font-weight: 520;
+}
+.sceneButtons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+#watchResponse {
+  pointer-events: auto;
+  border: 1px solid #3b5f74;
+  background: #122a3cee;
+  color: #a2eafb;
+  border-radius: 8px;
+  padding: 0 12px;
+  height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+}
+#watchResponse:hover {
+  background: #294459;
+}
+#spaceLegend {
+  background: #0c172388;
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+@media (max-width: 650px) {
+  #watchResponse {
+    font-size: 10px;
+    padding: 0 5px;
+    height: 28px;
+  }
+  #sampleTag {
+    font-size: 10px;
+    margin-top: 3px;
+  }
+  .sceneButtons {
+    gap: 4px;
+  }
+  .sceneButtons .orbitTools button {
+    width: 23px;
+    height: 22px;
+  }
+  #spaceLegend {
+    line-height: 1.22;
+  }
+}

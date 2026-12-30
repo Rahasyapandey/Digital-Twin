@@ -37,7 +37,7 @@ export function installRoadEditor(getFleet, onChange, isPaused, pause) {
             <g stroke="#7f9aac" stroke-width="3" stroke-dasharray="9 10">${routes}</g>
           </g>
           <g fill="#bbd0df" font-size="59" font-weight="600" text-anchor="middle">
-            <text x="645" y="1470">Workshop</text><text x="1160" y="966">Excavation</text><text x="2275" y="1190">Unloading</text>
+            <text x="645" y="1470">Workshop</text><text x="1160" y="966">Excavation</text><text x="2275" y="1190">Dumping bay</text>
           </g>
         </svg>
         ${entries.map((s, i) => `<button data-site="${s.id}" title="${s.label}" aria-label="${s.label}" style="left:${(100 * s.x) / 2600}%;top:${(100 * s.y) / 2020}%">${i + 1}</button>`).join('')}

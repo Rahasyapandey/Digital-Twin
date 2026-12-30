@@ -177,7 +177,7 @@ function assembly(p) {
       b = h.hoist,
       t = f.after,
       c = f.control;
-    m.update(t);
+    m.update({ ...t, control: c });
     extras.visible = cut;
     for (const o of shell) o.visible = !cut;
     gps.visible = !cut;
@@ -218,7 +218,7 @@ function assembly(p) {
       }
     rack.position.z = c.actuation.servo.rack;
     spool.position.z = 0.54 + b.valve * 0.0022;
-    for (const r of rotors) r.rotation.z = h.wheel.turns * Math.PI * 2 * 18;
+    for (const r of rotors) r.rotation.z = (t.roll / 10 / d.radius) * 18;
     pumpMark.rotation.z = t.pumpTurns * Math.PI * 2;
     for (const { pad, brakeMount, id } of pads) {
       pad.material.color.setHex(c.brake > 0 ? warm : ink);
@@ -234,7 +234,8 @@ function assembly(p) {
         (!(key === 'wheel' || key === 'brake') ||
           !obj.userData.wheel ||
           obj.userData.wheel === wheel);
-      if (obj.material.emissive) obj.material.emissive.setHex(selected ? 0x493009 : 0);
+      if (obj.material.emissive && !obj.material.userData.lamp)
+        obj.material.emissive.setHex(selected ? 0x493009 : 0);
     }
   }
   return { ...m, targets, update, selectables };
@@ -298,7 +299,7 @@ export function mechanicalView(canvas, choose) {
         view.root.traverse((obj) => {
           if (obj.isMesh) {
             obj.geometry.dispose();
-            obj.material.map?.dispose();
+            if (!obj.material.map?.userData.shared) obj.material.map?.dispose();
             obj.material.dispose();
           }
         });

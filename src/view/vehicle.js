@@ -1,3 +1,4 @@
+import { surface } from './finish.js';
 import { maxBed, designs } from '../control/mechanisms.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -14,7 +15,8 @@ function material(c) {
       new T.MeshStandardMaterial({
         color: c,
         metalness: c === 0x809097 ? 0.66 : 0.15,
-        roughness: 0.63,
+        roughness: c === 0x151719 ? 0.98 : 0.63,
+        ...surface([0x151719, 0x24272a].includes(c) ? 'rubber' : 'paint'),
       }),
     );
   return materials.get(c);
@@ -117,8 +119,15 @@ export function vehicle(profile) {
       ];
   const badge = decal(profile.id, '#151c20', '#fafafa');
   const word = decal('DIGITAL TWIN', '#11181d', '#f8fafc');
-  const hot = new T.MeshBasicMaterial({ color: 0xffefb4 });
-  const led = new T.MeshBasicMaterial({ color: 0x44eeff });
+  const lamp = (c, p) => {
+    const a = new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: p });
+    a.userData.lamp = true;
+    return a;
+  };
+  const hot = lamp(0xffedc3, 4.6),
+    stopLamp = lamp(0xff2710, 0.15),
+    reverseLamp = lamp(0xc4f6ff, 0);
+  const led = lamp(0x24bbf5, 1.65);
   // Frame, axles, final drives and segmented tread blocks.
   box(0, 1.11, 0, 6.85, 0.53, 1.94, black, 0.06);
   for (const [x, tag] of axle) {
@@ -242,7 +251,7 @@ export function vehicle(profile) {
   }
   box(cabinX - 0.79, deck + cabH * 0.6, cabZ - 0.14, 0.03, cabH, 0.045, black);
   for (const x of [cabinX - 0.5, cabinX + 0.45])
-    cylinder(x, deck + cabH + 0.39, cabZ - 0.55, 0.085, 0.126, 0xf2700b);
+    cylinder(x, deck + cabH + 0.39, cabZ - 0.55, 0.085, 0.126, lamp(0xff8e0e, 3.4));
   part = 'visibility';
   const roof = deck + cabH + 0.33;
   cylinder(cabinX, roof + 0.06, cabZ, 0.23, 0.125, black);
@@ -286,7 +295,26 @@ export function vehicle(profile) {
   spot('rpm', front - 0.045, 2.29, -1.33, -1);
   part = 'brake';
   box(3.14, 0.94, 0, 0.5, 0.44, 3.09, black);
-  for (const s of [-1, 1]) box(3.4, 0.96, 1.33 * s, 0.045, 0.16, 0.32, 0xd82f1f);
+  for (const s of [-1, 1]) box(3.4, 0.96, 1.33 * s, 0.045, 0.16, 0.32, stopLamp);
+  for (const s of [-1, 1]) box(3.42, 0.95, 1.01 * s, 0.049, 0.17, 0.2, reverseLamp);
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 5; k++)
+      cylinder(front - 0.036, 0.94, (0.33 + 0.24 * k) * s, 0.041, 0.06, steel, 'x', 8);
+    for (let k = 0; k < 3; k++)
+      box(cabinX - 0.5 + 0.46 * k, roof + 0.1, cabZ + s * 0.73, 0.27, 0.082, 0.06, hot, 0.012);
+    rod(
+      [cabinX - 0.827, deck + 0.42, cabZ + 0.06 * s],
+      [cabinX - 0.827, deck + 0.78 * cabH, cabZ + 0.51 * s],
+      0.019,
+      black,
+    );
+    rod(
+      [cabinX - 0.823, deck + 0.61 * cabH, cabZ + 0.33 * s],
+      [cabinX - 0.823, deck + 0.97 * cabH, cabZ + 0.52 * s],
+      0.019,
+      metal,
+    );
+  }
   spot('brake', 3.43, 0.94, 0.95);
   spot('vib', -0.2, 1.17, -1.67, -1);
   part = 'rear';
@@ -358,12 +386,30 @@ export function vehicle(profile) {
   batch(root);
   batch(bed);
   batch(coal);
+  const signals = root.children.filter(
+    (o) => o.material === reverseLamp || o.material === stopLamp,
+  );
+  for (const o of signals) o.userData.reverse = o.material === reverseLamp;
   function update(t) {
+    for (const o of signals) {
+      const engaged = o.userData.reverse
+        ? t.gear === 'R' || t.control?.gear === 'R'
+        : t.control?.brake > 0;
+      o.material.color.setHex(
+        o.userData.reverse ? (engaged ? 0xc4f6ff : 0x40535a) : engaged ? 0xff2710 : 0x691610,
+      );
+      o.material.emissiveIntensity = engaged ? 4.2 : 0;
+    }
     bed.rotation.z = -t.bed * maxBed;
     coal.visible = t.cargo > 0.01;
     coal.scale.y = t.cargo * depth * 0.88;
     for (const [id, w] of Object.entries(wheels)) {
-      w.rotation.set(0, id.startsWith('f') ? -(t.steer || 0) : 0, (t.odo || 0) / 10 / R, 'YXZ');
+      w.rotation.set(
+        0,
+        id.startsWith('f') ? -(t.steer || 0) : 0,
+        (t.roll ?? t.odo ?? 0) / 10 / R,
+        'YXZ',
+      );
     }
   }
   root.updateMatrixWorld(true);

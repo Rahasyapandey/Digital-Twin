@@ -77,22 +77,45 @@ export function validateFrame(f, previous) {
   );
   const preview = c.holding ? 0 : 32 + o.speed * 0.14;
   const point = c.holding ? o : path.length ? ahead({ s: f.progress, route: path }, preview) : null;
-  const control =
-    !!point &&
-    near(point.x, c.goal.x) &&
-    near(point.y, c.goal.y) &&
-    near(c.preview, preview) &&
-    near(dx, c.dx) &&
-    near(dy, c.dy) &&
-    near(c.lookahead, Math.hypot(dx, dy)) &&
-    near(c.rawSteer, c.holding ? 0 : Math.atan2(76 * Math.sin(err), Math.hypot(dx, dy))) &&
-    near(angle(((c.bearing - o.heading) * Math.PI) / 180 - err), 0) &&
-    (c.holding || near(c.limits.Route, routeCeiling)) &&
-    near(err * deg, c.error) &&
-    near(desired, c.steer) &&
-    near(speed, c.target) &&
-    near(c.effort, clamp((speed - o.speed) / c.dt, -31, 19)) &&
-    c.turn === (Math.abs(desired) < 0.035 ? 'Straight' : desired < 0 ? 'Left' : 'Right');
+  const docking = c.dock;
+  const expectedDistance = docking
+    ? Math.max(0, c.gear === 'R' ? o.y - 32 * Math.sin(o.yaw) - 1158 : 1240 - o.y)
+    : 0;
+  const control = docking
+    ? f.target === 'dump' &&
+      !path.length &&
+      near(c.steer, 0) &&
+      c.gear === { approach: 'D', select: 'N', reverse: 'R' }[docking.phase] &&
+      near(docking.referenceGap, o.y - 32 * Math.sin(o.yaw) - 1152) &&
+      near(docking.rear, scan.central.rear * 10) &&
+      near(c.remaining, expectedDistance) &&
+      near(
+        c.target,
+        docking.blocked || c.gear === 'N' || expectedDistance <= 0.03
+          ? 0
+          : Math.min(c.gear === 'R' ? 14 : 18, routeCeiling, Math.sqrt(32 * expectedDistance)),
+      ) &&
+      near(c.effort, clamp((c.target - o.speed) / c.dt, -31, 19)) &&
+      (!c.target ||
+        (docking.granted &&
+          docking.aligned &&
+          (!o.obstacle || c.gear === 'R') &&
+          (c.gear !== 'R' || docking.rear >= 16)))
+    : !!point &&
+      near(point.x, c.goal.x) &&
+      near(point.y, c.goal.y) &&
+      near(c.preview, preview) &&
+      near(dx, c.dx) &&
+      near(dy, c.dy) &&
+      near(c.lookahead, Math.hypot(dx, dy)) &&
+      near(c.rawSteer, c.holding ? 0 : Math.atan2(76 * Math.sin(err), Math.hypot(dx, dy))) &&
+      near(angle(((c.bearing - o.heading) * Math.PI) / 180 - err), 0) &&
+      (c.holding || near(c.limits.Route, routeCeiling)) &&
+      near(err * deg, c.error) &&
+      near(desired, c.steer) &&
+      near(speed, c.target) &&
+      near(c.effort, clamp((speed - o.speed) / c.dt, -31, 19)) &&
+      c.turn === (Math.abs(desired) < 0.035 ? 'Straight' : desired < 0 ? 'Left' : 'Right');
   const expectedSteer =
     o.steer + clamp(((c.steer - o.steer) * c.dt) / 0.1, -2.4 * c.dt, 2.4 * c.dt);
   const demand = c.throttle * 0.19 - c.brake * 0.31;
@@ -111,7 +134,7 @@ export function validateFrame(f, previous) {
     near(v.steer, expectedSteer) &&
     near(v.speed, expectedSpeed) &&
     (c.target === 0 && o.speed === 0 ? near(c.brake, 100) : near(demand, c.effort));
-  const ds = expectedSpeed * c.dt,
+  const ds = expectedSpeed * c.dt * (c.gear === 'R' ? -1 : 1),
     yaw = (ds * Math.tan(expectedSteer)) / c.axle;
   // A final sub-millimetre crossing latches zero speed after pose integration.
   const stopLatch = f.stopLatch && c.remaining <= ds * 1.5 + 0.003 && p.speed === 0;
@@ -133,7 +156,8 @@ export function validateFrame(f, previous) {
       near(angle(o.yaw - prev.a), 0) &&
       near(prev.bed, f.bedBefore) &&
       near(prev.cargo, f.cargoBefore) &&
-      near(prev.odo + c.actuation.distance, p.odo);
+      near(prev.odo + c.actuation.distance, p.odo) &&
+      near(prev.roll + ds, p.roll);
   return { input, perception, route: !!route, control, actuator, motion, feedback };
 }
 
@@ -142,6 +166,7 @@ export function capture(a, fleet) {
     c = t.control;
   const f = {
     tick: fleet.ticks,
+    scanTick: fleet.ticks - Math.round((t.t - c.obs.evidence.at) / c.dt),
     time: fleet.time,
     truck: a.p.id,
     control: c,
@@ -177,6 +202,9 @@ export function capture(a, fleet) {
     after: {
       ...t.pose,
       odo: t.odo,
+      roll: t.roll,
+      gear: c.gear,
+      docked: !!t.docked,
       pumpTurns: t.pumpTurns,
       bed: t.bed,
       cargo: t.cargo,
@@ -211,7 +239,17 @@ export function frameCsv(frames) {
     return {
       tick: f.tick,
       time_s: f.time,
+      sensor_tick: f.scanTick,
+      local_path_stop: c.localPath.stop,
+      motion_target_kmh: c.motionPlan.target * 0.36,
       truck: f.truck,
+      gear: c.gear,
+      signed_speed_kmh: p.speed * 0.36 * (c.gear === 'R' ? -1 : 1),
+      dock_phase: c.dock?.phase ?? '',
+      rear_clearance_m: c.dock ? c.dock.rear / 10 : '',
+      bay_gap_m: c.dock ? c.dock.referenceGap / 10 : '',
+      dock_interlock: c.dock?.blocked ?? '',
+      docked: p.docked,
       assignment: f.assignment,
       target: f.target,
       workshop_queue: f.staged,
@@ -290,6 +328,9 @@ export function frameCsv(frames) {
       mass_kg: v.mass,
       motor_torque_each_nm: v.motorNm,
       shaft_rpm: f.mechanism.wheel.shaft,
+      shaft_signed_rpm: f.mechanism.wheel.shaft * (c.gear === 'R' ? -1 : 1),
+      motor_output_each_kw: (v.motorNm * f.mechanism.wheel.shaft * Math.PI) / 30000,
+      engine_turns: f.engineTurns,
       tractive_n: v.tractiveN,
       brake_bar: v.brakeBar,
       brake_nm_per_wheel: v.brakeNm,

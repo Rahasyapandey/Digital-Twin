@@ -1,369 +1,363 @@
+import { createRig } from '../view/rigs.js';
+import { signalPath, labels } from './signal.js';
+import { currentPart } from './hardware.js';
 import { icon } from './icons.js';
-import { activeBranch, describeFrame, n, deg, speed, heading, D } from './trace-values.js';
-import { drawField, drawMechanism } from './trace-draw.js';
-import { pickComponent } from './hardware.js';
+import { chain, rigs } from './rig-signals.js';
 const $ = (id) => document.getElementById(id);
-function put(id, t) {
-  if ($(id).textContent !== t) $(id).textContent = t;
+const put = (id, text) => {
+  if ($(id).textContent !== text) $(id).textContent = text;
+};
+const views = {
+  truck: 'Full truck',
+  scan: 'Sensor array',
+  perception: 'Range returns',
+  route: 'Haul route',
+  motion: 'Steering target',
+  ecu: 'Control unit',
+  drive: 'Traction motor',
+  steering: 'Steering rack',
+  brakes: 'Disc brake',
+  encoder: 'Wheel encoder',
+  hoist: 'Hydraulic lift',
+  dock: 'Dumping bay',
+  engine: 'Auxiliary engine',
+};
+const icons = ['signal', 'focus', 'map', 'navigate', 'control', 'wrench', 'activity'];
+const hardware = {
+  steer: 'steering',
+  drive: 'drive',
+  brake: 'brakes',
+  pump: 'hoist',
+  valve: 'hoist',
+  lift: 'hoist',
+  bed: 'hoist',
+  wheel: 'encoder',
+  engine: 'engine',
+  gps: 'scan',
+  imu: 'motion',
+  lidar: 'scan',
+  radar: 'scan',
+  perception: 'perception',
+  controller: 'ecu',
+  chassis: 'truck',
+  payload: 'truck',
+};
+const details = {
+  encoder: 4,
+  drive: 2,
+  brakes: 2,
+  hoist: 3,
+  engine: 1,
+  steering: 2,
+  dock: 1,
+  scan: 1,
+};
+const stageOf = { truck: 0, perception: 1, route: 2, motion: 3, ecu: 4, encoder: 6 };
+let playback = null,
+  back = null;
+function stopMotion(clear = false) {
+  if (playback) clearInterval(playback.timer);
+  playback = null;
+  if (clear) back = null;
 }
-const forcingLabel = (x) =>
-  ['Route', 'Curve', 'Arrival', 'Traffic'].includes(x) ? x + ' limit' : x;
-const stageNames = ['Sensor input', 'Processing', 'Decision', 'Actuation', 'Feedback'];
-const stages = ['signal', 'locate', 'control', 'wrench', 'activity'];
-function group(name, options) {
-  return (
-    '<div class="tfSwitch">' +
-    options
-      .map(
-        ([val, label, ic]) =>
-          '<button data-' + name + '="' + val + '">' + (ic ? icon(ic) : '') + label + '</button>',
-      )
-      .join('') +
-    '</div>'
-  );
-}
-export function flowMarkup() {
-  return `<div id="tfBar">
- ${group('board', [
-   ['trace', 'Decision flow', 'control'],
-   ['machine', '3D hardware', 'box'],
- ])}
- <div id="tfControls"><span id="tfStatus"></span>${group('track', [
-   ['auto', 'Auto'],
-   ['steer', 'Steering'],
-   ['drive', 'Speed & brake'],
-   ['lift', 'Hoist'],
- ])}</div>
- <div id="tfHwMsg" hidden>Choose a component to inspect its frame data.</div>
- </div>
- <section id="tfFlow">
-  <div id="tfSteps" aria-label="Select a stage to pause and trace one frame">
-   ${stageNames.map((name, i) => `<button data-stage="${i}"><i>${icon(stages[i])}</i><div><span>0${i + 1} · ${name}</span><strong id="tfS${i}"></strong></div>${i < 4 ? icon('next') : ''}</button>`).join('')}
-  </div>
-  <div class="tfBody">
-   <section class="panel tfField">
-    <div class="tfHeader"><h2>${icon('focus')} Sensor view</h2>${group('range', [
-      ['path', 'Route'],
-      ['scan', 'Scan'],
-    ])}</div>
-    <canvas id="tfMap" aria-label="Recorded sensor beams and route, truck facing up"></canvas>
-    <div class="tfLegend"><span>LiDAR</span><span>Radar</span><span id="tfRed">Candidate</span><small id="tfAge"></small></div>
-    <div id="tfInputs" class="tfFacts"></div>
-   </section>
-   <section class="panel tfWhy">
-    <div class="tfHeader"><span id="tfStageName"></span><button id="tfCode">View code ${icon('out')}</button></div>
-    <h3 id="tfTitle"></h3><p id="tfReason"></p>
-    <div id="tfCalc"></div>
-    <div class="tfStageNav"><button id="tfPrevious" class="csBtn" aria-label="Previous step">${icon('next')}</button><span id="tfPosition"></span><button class="csBtn" id="tfNext"></button></div>
-   </section>
-   <section class="panel tfPlant">
-    <div class="tfHeader"><h2 id="tfMachine"></h2><button id="tfOpen">Inspect 3D ${icon('box')}</button></div>
-    <canvas id="tfRig" aria-label="Actuator diagram based on the recorded frame"></canvas>
-    <div id="tfMeters"></div><div id="tfOutputs" class="tfFacts"></div>
-   </section>
-  </div>
-  <section class="panel tfLoop">
-   <div class="tfHeader"><h2>${icon('restart')} Closed-loop feedback</h2><small id="tfSequence">Previous output → Current input → New output</small><span id="tfVerdict"></span><button class="csBtn" id="tfVerify">Check next input ${icon('arrow')}</button></div>
-   <div id="tfCompare"></div>
-  </section>
- </section>`;
-}
-let board = 'trace',
-  choice = 'auto',
-  stage = 2,
-  range = 'auto',
+let rendering,
+  stage = 0,
+  pinned = '',
+  timer = null,
+  trace,
   frame,
-  calc,
-  branch;
-const choose = (key, val) =>
-  document
-    .querySelectorAll('[data-' + key + ']')
-    .forEach((el) => el.setAttribute('aria-pressed', String(el.dataset[key] === String(val))));
-function setBoard(value) {
-  board = value;
-  $('tfFlow').hidden = $('tfControls').hidden = board === 'machine';
-  $('tfHardware').hidden = $('tfHwMsg').hidden = board === 'trace';
-  choose('board', board);
+  repaint,
+  manualIndex;
+export function flowMarkup() {
+  return `<div class="signalDesk">
+ <div class="signalLeft">
+ <section class="panel signalScene">
+ <div class="sceneTop"><div><small id="sceneKicker"></small><h2 id="partTitle"></h2><span id="sampleTag"></span></div>
+ <select id="sceneSelect" aria-label="Choose the 3D model"><option value="">Auto view</option>${Object.entries(
+   views,
+ )
+   .map(([k, v]) => '<option value="' + k + '">' + v + '</option>')
+   .join('')}</select></div>
+ <div id="modelSpace"><canvas id="signalModel" aria-label="3D hardware view. Drag to orbit or scroll to zoom."></canvas></div>
+ <div class="sceneBottom"><span id="spaceLegend"></span><div class="sceneButtons"><button id="watchResponse" hidden></button><div class="orbitTools"><button id="viewMinus" aria-label="Zoom out">${icon('minus')}</button><button id="viewPlus" aria-label="Zoom in">${icon('plus')}</button><button id="viewReset" title="Reset camera" aria-label="Reset camera">${icon('restart')}</button></div></div></div>
+ </section>
+ <section class="panel signalRead">
+ <div class="signalHead"><h2 id="moduleTitle"></h2><button id="moduleCode" title="View source and captured readings">${icon('control')} View code</button></div>
+ <div class="handoff"><div><small id="inputLabel"></small><strong id="inputValue"></strong></div><i>${icon('arrow')}</i><div><small id="outputLabel"></small><strong id="outputValue"></strong></div></div>
+ <p id="moduleWhy"></p>
+ <details id="moduleDetail"><summary>Calculation</summary><p id="moduleMath"></p></details>
+ </section></div>
+ <aside class="panel signalChain">
+ <div class="signalHead"><h2>Signal path</h2><span id="frameRef"></span></div>
+ <div id="signalStages">${labels.map((text, i) => '<button data-step="' + i + '"><i>' + icon(icons[i]) + '</i><span><b>' + text + '</b><small id="pass' + i + '"></small></span>' + icon('next') + '</button>').join('')}</div>
+ <div id="signalActions">
+ <button class="csBtn" id="tracePlay" title="Follow this frame through each module">${icon('play')} Play trace</button>
+ <button class="csBtn csAccent" id="traceNext">Next module ${icon('arrow')}</button>
+ </div>
+ </aside></div>`;
+}
+function stop() {
+  if (timer !== null) clearInterval(timer);
+  timer = null;
+  if ($('tracePlay')) $('tracePlay').innerHTML = icon('play') + ' Play trace';
+}
+function automatic() {
+  pinned = '';
+  manualIndex = undefined;
+  $('sceneSelect').value = '';
 }
 export function resetFlow(trigger) {
-  stage = 2;
-  range = 'auto';
-  choice = ['Left', 'Right', 'Straight'].includes(trigger)
-    ? 'steer'
-    : ['Brake', 'Stop', 'Accelerate', 'Slow', 'No route'].includes(trigger)
-      ? 'drive'
-      : 'auto';
+  stopMotion(true);
+  stop();
+  automatic();
+  stage = 0;
+  if (trigger === 'Reversing' || trigger === 'Docked') stage = 2;
+  else if (trigger && /^(Half|Hoist|Bed|Ore|Accelerate|Unloading|Brake)/.test(trigger)) stage = 5;
+  else if (['Left', 'Right', 'Straight'].includes(trigger)) stage = 3;
+  if ($('moduleDetail')) $('moduleDetail').open = false;
 }
-export function bindFlow({ pauseFrame, refresh, viewCode, next }) {
-  setBoard(board);
-  $('control').addEventListener('click', (event) => {
-    const button = event.target.closest('button');
-    if (!button) return;
-    const d = button.dataset;
-    if (d.board) {
-      setBoard(d.board);
-      refresh();
-      return;
-    }
-    if (d.track) {
-      choice = d.track;
-      stage = 2;
-      range = 'auto';
-      refresh();
-      return;
-    }
-    if (d.range) {
-      range = d.range;
-      refresh();
-      return;
-    }
-    if (d.stage !== undefined) {
-      stage = +d.stage;
-      pauseFrame();
-      return;
-    }
-    if (button.id === 'tfNext') {
-      if (stage === 4) {
-        stage = 0;
-        next();
-      } else {
-        stage++;
-        pauseFrame();
-      }
-    }
-    if (button.id === 'tfPrevious') {
-      stage = Math.max(0, stage - 1);
-      pauseFrame();
-    }
-    if (button.id === 'tfVerify') {
-      stage = 4;
-      next();
-    }
-    if (button.id === 'tfCode') {
-      pauseFrame();
-      viewCode(calc.proof);
-    }
-    if (button.id === 'tfOpen') {
-      pauseFrame();
-      setBoard('machine');
-      refresh();
-      pickComponent(
-        branch === 'steer'
-          ? 'steer'
-          : branch === 'lift'
-            ? 'lift'
-            : frame.control.brake
-              ? 'brake'
-              : 'drive',
-      );
-    }
-  });
-  const repaint = () => {
-    if (frame && board === 'trace') paint(frame);
-  };
-  const size = new ResizeObserver(repaint);
-  size.observe($('tfMap'));
-  size.observe($('tfRig'));
-}
-function paint(f) {
-  const scan = range === 'scan' || (range === 'auto' && branch === 'drive' && !f.control.holding);
-  choose('range', scan ? 'scan' : 'path');
-  drawField($('tfMap'), f, scan);
-  drawMechanism($('tfRig'), f, branch);
-}
-function pairs(rows) {
-  return rows.map(([k, v]) => '<div><span>' + k + '</span><b>' + v + '</b></div>').join('');
-}
-function rows(id, html) {
-  if ($(id)._html !== html) {
-    $(id)._html = html;
-    $(id).innerHTML = html;
-  }
-}
-function meter(label, value, level, color, split = false) {
-  const width = Math.min(1, Math.abs(level)) * (split ? 50 : 100),
-    left = split ? (level >= 0 ? 50 : 50 - width) : 0;
-  return (
-    '<div class="tfGauge"><span>' +
-    label +
-    '</span><div class="' +
-    (split ? 'tfSplit' : '') +
-    '"><i style="left:' +
-    left +
-    '%;width:' +
-    width +
-    '%;background:' +
-    color +
-    '"></i></div><b style="color:' +
-    color +
-    '">' +
-    value +
-    '</b></div>'
+export function showTool(id) {
+  const panel = $('inspectTools');
+  panel.hidden = !id;
+  for (const child of ['csNavigation', 'tfHardware', 'frameChecks', 'csOptions'])
+    $(child).hidden = id !== child;
+  if (!id) return;
+  put(
+    'toolTitle',
+    {
+      csNavigation: 'Route & obstacles',
+      tfHardware: 'Truck inspection',
+      frameChecks: 'Frame checks & source',
+      csOptions: 'Dispatch & playback',
+    }[id],
   );
+  repaint?.();
+  panel.scrollIntoView({ block: 'start' });
 }
-function compare(prev, f, mode) {
+function pinView(key, item) {
+  pinned = key;
+  manualIndex = item;
+  $('sceneSelect').value = key;
+}
+export function bindFlow({ pauseFrame, refresh, viewCode, verify, next, rewind }) {
+  repaint = refresh;
+  function select(i) {
+    stopMotion();
+    stop();
+    automatic();
+    stage = i;
+    pauseFrame();
+  }
+  // Step the isolated example through actual 60 Hz frames. Never rotate a
+  // mechanism with an independent animation clock or advance the user's fleet.
+  $('watchResponse').onclick = () => {
+    if (playback) {
+      stopMotion();
+      refresh();
+      return;
+    }
+    if (back) {
+      const start = back;
+      back = null;
+      rewind(start);
+      return;
+    }
+    stop();
+    back = frame;
+    const job = { expected: frame, key: pinned || trace.rows[stage].view };
+    playback = job;
+    job.timer = setInterval(() => {
+      if ($('control').hidden || playback !== job || frame !== job.expected) {
+        stopMotion(true);
+        return;
+      }
+      if (frame.tick - back.tick >= 60) {
+        stopMotion();
+        refresh();
+        return;
+      }
+      job.stepping = true;
+      next();
+      job.stepping = false;
+      job.expected = frame;
+    }, 1000 / 15);
+    refresh();
+  };
+  $('signalStages').onclick = (e) => {
+    const b = e.target.closest('[data-step]');
+    if (b) select(+b.dataset.step);
+  };
+  $('tracePlay').onclick = () => {
+    if (timer !== null) {
+      stop();
+      return;
+    }
+    select(0);
+    const token = trace.id;
+    $('tracePlay').innerHTML = icon('pause') + ' Stop trace';
+    timer = setInterval(() => {
+      if (!trace || trace.id !== token || $('control').hidden) {
+        stop();
+        return;
+      }
+      stage++;
+      refresh();
+      if (stage === 6) stop();
+    }, 2850);
+  };
+  $('traceNext').onclick = () => {
+    stopMotion();
+    if (pinned) {
+      stop();
+      automatic();
+      refresh();
+      return;
+    }
+    if (stage < 6) {
+      select(stage + 1);
+      return;
+    }
+    if (trace.match === null) {
+      verify();
+      return;
+    }
+    stop();
+    stage = 0;
+    next();
+  };
+  $('sceneSelect').onchange = (e) => {
+    stopMotion();
+    stop();
+    pinView(e.target.value);
+    refresh();
+  };
+  $('viewMinus').onclick = () => rendering.scale(1.17);
+  $('viewPlus').onclick = () => rendering.scale(0.84);
+  $('viewReset').onclick = () => rendering.reset();
+  $('moduleCode').onclick = () => {
+    stopMotion();
+    stop();
+    pauseFrame();
+    const data = manualInfo();
+    viewCode(data?.[5] ?? trace.rows[stageOf[pinned] ?? stage].proof);
+  };
+  $('moreTools').onchange = (e) => {
+    const val = e.target.value;
+    e.target.value = '';
+    showTool(val);
+  };
+  $('toolClose').onclick = () => {
+    showTool('');
+    $('control').scrollIntoView({ block: 'start' });
+  };
+  $('mhRun').onclick = () => {
+    const key = currentPart();
+    const entry = { pump: 1, valve: 2, lift: 3, bed: 4, radar: 2, lidar: 1, gps: 0 }[key];
+    stopMotion();
+    stop();
+    pinView(hardware[key] || 'truck', entry);
+    showTool('');
+    refresh();
+    $('control').scrollIntoView({ block: 'start' });
+  };
+}
+function manualInfo() {
+  if (!pinned || !Object.hasOwn(rigs, pinned)) return;
+  return chain(pinned, frame)[manualIndex ?? details[pinned] ?? 0];
+}
+function legend(key, f) {
   const c = f.control,
-    o = c.obs,
+    v = c.actuation,
+    w = f.mechanism.wheel,
     p = f.after,
     b = f.mechanism.hoist;
-  const feedback = f.checks.feedback;
-  put(
-    'tfVerdict',
-    feedback === null
-      ? 'First frame · awaiting next input'
-      : !prev
-        ? 'Previous frame outside history · recorded check ' + (feedback ? 'passed' : 'failed')
-        : feedback
-          ? 'Frame ' + (f.tick - 1) + ' output matches frame ' + f.tick + ' input'
-          : 'Feedback mismatch · inspect frame',
-  );
-  $('tfVerdict').className = feedback === false ? 'failed' : feedback === null ? 'initial' : '';
-  const fmt = (x) => deg(x * D, 4),
-    v = (x) => speed(x, 4),
-    a = (x) => n(x, 5) + '°',
-    lift = (x) => n(x * 1000, 3) + ' mm';
-  const last = prev?.after;
-  const list =
-    mode === 'lift'
-      ? [
-          ['Ram stroke', prev && lift(prev.mechanism.hoist.stroke), lift(b.before), lift(b.stroke)],
-          ['Bed angle', last && a(last.bed * 48), a(f.bedBefore * 48), a(p.bed * 48)],
-          [
-            'Payload',
-            last && n(last.cargo * f.mechanism.capacity, 3) + ' t',
-            n(f.cargoBefore * f.mechanism.capacity, 3) + ' t',
-            n(p.cargo * f.mechanism.capacity, 3) + ' t',
-          ],
-        ]
-      : [
-          ['Wheel angle', last && fmt(last.steer), fmt(o.steer), fmt(p.steer)],
-          ['Heading', last && a(heading(last)), a(o.heading), a(heading(p))],
-          ['Speed', last && v(last.speed), v(o.speed), v(p.speed)],
-        ];
-  rows(
-    'tfCompare',
-    list
-      .map(
-        ([label, old, input, out]) =>
-          '<div><span>' +
-          label +
-          '</span><div><b>' +
-          (old || '—') +
-          '</b><small>→</small><b>' +
-          input +
-          '</b><small>→</small><strong>' +
-          out +
-          '</strong></div></div>',
-      )
-      .join(''),
-  );
+  const a = (x, d = 1) => Number(x).toFixed(d);
+  return {
+    scan: 'Blue LiDAR · green radar · amber sample · scaled to fit',
+    perception: c.obs.evidence.example.hazard
+      ? 'Amber sample · red obstacle returns'
+      : 'Blue returns · amber sample · red hazards',
+    motion: c.holding
+      ? 'Stationary · no steering target'
+      : 'Blue heading · amber waypoint · ' + a(c.error, 2) + '° error',
+    route: 'Gold route · blue stops · red obstruction',
+    ecu: 'Outputs from back to front · steer, drive, brake, lift',
+    hoist: a(b.rpm) + ' rpm   /   ' + a(b.flow) + ' L/min   /   ' + a(p.bed * 48, 2) + '° bed',
+    brakes: a(v.brakeBar) + ' bar   /   ' + a(v.brakeN / 1000) + ' kN braking',
+    drive: a(v.motorNm) + ' N·m per motor   /   ' + a(w.shaft * (c.gear === 'R' ? -1 : 1)) + ' rpm',
+    steering: a(v.servo.shaftRate, 3) + ' rad/s   /   ' + a(v.servo.rack * 1000, 2) + ' mm rack',
+    encoder: w.count.toLocaleString('en-US') + ' pulses   /   ' + a(w.rpm, 2) + ' rpm',
+    engine: a(f.readings.rpm) + ' rpm · estimated auxiliary channel',
+    dock:
+      c.dock || p.docked || b.permit
+        ? 'Gear ' + c.gear + '   /   ' + a(p.speed * 0.36 * (c.gear === 'R' ? -1 : 1), 3) + ' km/h'
+        : 'Bay empty · select the reversing example',
+    truck: 'Drag to rotate   /   Scroll to zoom',
+  }[key];
 }
-export function drawFlow(f, prev, paused, review) {
+export function drawFlow(f, prev, paused, review, following, test) {
+  if (
+    !paused ||
+    !test ||
+    (back && (back.truck !== f.truck || f.tick < back.tick || f.tick > back.tick + 60)) ||
+    (playback && !playback.stepping && playback.expected !== f)
+  )
+    stopMotion(true);
+  if (!playback && back === f) back = null;
+  if (!paused && timer !== null) stop();
   frame = f;
-  if (board === 'machine') return false;
-  branch = activeBranch(f, choice);
-  const c = f.control,
-    o = c.obs,
-    s = o.evidence,
-    p = f.after,
-    h = f.mechanism,
-    b = h.hoist,
-    v = c.actuation,
-    motor = v.servo;
-  const steer = branch === 'steer',
-    lift = branch === 'lift';
-  const percent = (x) => n(x, 1) + '%',
-    mm = (x) => n(x * 1000, 2) + ' mm',
-    headingText = (x) => n(x, 2) + '°';
-  const action = c.brake ? (o.speed ? 'Brake' : 'Hold') : c.throttle ? 'Drive' : 'Coast';
-  calc = describeFrame(f, stage, branch);
-  choose('stage', stage);
-  choose('track', choice);
+  trace = signalPath(f, following);
+  const row = trace.rows[stage],
+    key = playback?.key || pinned || row.view;
+  const watch = $('watchResponse');
+  watch.hidden = !(test && paused && (stage === 5 || pinned || back));
   put(
-    'tfStatus',
-    f.truck + ' · ' + (review ? 'Replay' : paused ? 'Paused' : 'Live') + ' · Simulated at 60 Hz',
+    'watchResponse',
+    playback
+      ? 'Pause · ' + (f.tick - back.tick) + '/60'
+      : back
+        ? 'Back to #' + back.tick
+        : 'Run 1 s · ¼×',
   );
-  const summaries = steer
-    ? [
-        'IMU · ' + n(o.heading, 5) + '°',
-        deg(c.error, 3) + ' error',
-        c.turn + ' · ' + deg(c.steer * D),
-        deg(p.steer * D, 3) + ' wheel',
-        'IMU · ' + n(heading(p), 5) + '°',
-      ]
-    : lift
-      ? [
-          mm(b.before),
-          mm(b.target) + ' target',
-          b.valve > 0 ? 'Extend' : b.valve < 0 ? 'Return' : 'Closed',
-          n(b.rpm, 0) + ' rpm',
-          headingText(p.bed * 48) + ' bed',
-        ]
-      : [
-          speed(o.speed),
-          forcingLabel(c.limiting),
-          action + ' · ' + percent(c.brake || c.throttle),
-          v.brake ? n(v.brakeBar, 1) + ' bar' : n(v.motorNm, 1) + ' N·m',
-          speed(p.speed, 3),
-        ];
-  summaries.forEach((str, i) => put('tfS' + i, str));
-  put('tfStageName', stageNames[stage] + ' · #' + f.tick);
-  put('tfTitle', calc.title);
-  put('tfReason', calc.why);
-  rows('tfCalc', pairs(calc.rows));
-  put('tfPosition', 'Step ' + (stage + 1) + ' of 5');
-  $('tfPrevious').disabled = !stage;
-  rows('tfNext', (stage === 4 ? 'Next frame' : 'Next step') + ' ' + icon('arrow'));
-  put('tfAge', n(f.scanAge * 1000, 1) + ' ms old');
-  rows(
-    'tfInputs',
-    pairs([
-      ['IMU heading', headingText(o.heading)],
-      ['Wheel encoder', speed(o.speed)],
-      ['LiDAR centre', n(s.central.front) + ' m'],
-      ['Radar centre', n(s.central.radar) + ' m'],
-    ]),
+  watch.title = 'Step through 60 simulation frames, then return to the original reading';
+  $('sampleTag').hidden = !!pinned || stage === 0;
+  put('sampleTag', trace.sample);
+  rendering ??= createRig($('signalModel'));
+  rendering.show(key, f);
+  put('sceneKicker', pinned ? 'Manual 3D view' : trace.title);
+  put('partTitle', views[key]);
+  put('spaceLegend', legend(key, f));
+  put('frameRef', trace.id);
+  $('signalStages')
+    .querySelectorAll('button')
+    .forEach((el, i) => {
+      el.setAttribute('aria-pressed', String(i === stage && !pinned));
+      el.classList.toggle('passed', i < stage && !pinned);
+      put('pass' + i, trace.rows[i].output.value);
+    });
+  const data = manualInfo();
+  const alt = stageOf[pinned];
+  const shown = typeof alt === 'number' ? trace.rows[alt] : row;
+  put('moduleTitle', data ? data[0] : shown.name);
+  put(
+    'inputLabel',
+    data ? 'Input' : 'From ' + (shown.index ? labels[shown.index - 1] : shown.input.label),
   );
-  put('tfMachine', steer ? 'Steering servo' : lift ? 'Hydraulic lift' : 'Drive & brakes');
-  const gold = 'var(--gold)',
-    cyan = 'var(--cyan)';
-  rows(
-    'tfMeters',
-    steer
-      ? meter('Request', deg(c.steer * D, 3), c.steer / 0.86, gold, true) +
-          meter('Applied', deg(p.steer * D, 3), p.steer / 0.86, cyan, true)
-      : lift
-        ? meter('Valve', percent(b.valve), b.valve / 100, gold, true) +
-          meter('Angle', headingText(p.bed * 48), p.bed, cyan)
-        : meter('Throttle', percent(c.throttle), c.throttle / 100, 'var(--mint)') +
-          meter('Brake', percent(c.brake), c.brake / 100, 'var(--red)'),
-  );
-  rows(
-    'tfOutputs',
-    pairs(
-      steer
-        ? [
-            ['Wheel movement', deg(v.change * D, 4)],
-            ['Remaining error', deg((c.steer - p.steer) * D, 4)],
-            ['Travel', mm(f.travel)],
-            ['Yaw change', deg((c.deltaYaw || 0) * D, 5)],
-          ]
-        : lift
-          ? [
-              ['Oil flow', n(b.flow, 1) + ' L/min'],
-              ['Ram travel', mm(b.stroke - b.before)],
-              ['Bed request', headingText(b.reference * 48)],
-              ['Payload', n(p.cargo * h.capacity) + ' t'],
-            ]
-          : [
-              ['Speed target', speed(c.target)],
-              ['Measured', speed(p.speed, 3)],
-              ['Net acceleration', n(p.acc / 10, 3, true) + ' m/s²'],
-              ['Wheel speed', n(h.wheel.rpm) + ' rpm'],
-            ],
-    ),
-  );
-  compare(prev, f, branch);
-  paint(f);
-  return true;
+  put('inputValue', data ? data[2] : shown.input.value);
+  put('outputLabel', 'To ' + (data ? data[4] : shown.recipient));
+  put('outputValue', data ? data[1] : shown.output.value);
+  put('moduleWhy', data ? data[3] : shown.why);
+  $('moduleDetail').hidden = !!data;
+  put('moduleMath', shown.math);
+  const button = pinned
+    ? 'Return to trace'
+    : stage < 6
+      ? 'Next module'
+      : trace.match === null
+        ? 'Read next frame'
+        : 'Follow next frame';
+  if ($('traceNext').dataset.text !== button) {
+    $('traceNext').dataset.text = button;
+    $('traceNext').innerHTML = button + ' ' + icon('arrow');
+  }
 }
