@@ -27,13 +27,16 @@ export function buildMine() {
     seed = (1664525 * seed + 1013904223) >>> 0;
     return seed / 4294967296;
   }
+  const roads = [...edges, ...spurs];
+  const centreline = [];
   // A shared height field ensures the truck, route highlight and road match.
-  for (const e of [...edges, ...spurs]) {
+  for (const e of roads) {
     for (let s = e.entry || 0; s <= (e.join || e.len) + 2; s += 4) {
       const p = sample(e, s),
         h = elevation(e, s),
         cx = Math.round(p.x / step),
         cy = Math.round(p.y / step);
+      centreline.push(p);
       for (let y = Math.max(0, cy - 31); y <= Math.min(ny - 1, cy + 31); y++) {
         const r = (y * step - p.y) ** 2;
         for (let x = Math.max(0, cx - 31); x <= Math.min(nx - 1, cx + 31); x++) {
@@ -118,10 +121,10 @@ export function buildMine() {
         x = i * step,
         y = j * step,
         d = Math.sqrt(dist[k]);
-      const rim = !i || !j || i === nx - 1 || j === ny - 1;
+      const fixed = pinned[k] || !i || !j || i === nx - 1 || j === ny - 1;
       const rx = rand() - 0.5,
         rz = rand() - 0.5;
-      const v = point(x + (rim ? 0 : rx * 5), y + (rim ? 0 : rz * 5));
+      const v = point(x + (fixed ? 0 : rx * 5), y + (fixed ? 0 : rz * 5));
       const exposed = pinned[k] ? 0 : clamp((d - 46) / 28);
       const natural = 0.34 * Math.sin(x * 0.03) + 0.24 * Math.cos(y * 0.019) + rand() * 0.24;
       const stratum = Math.round((level[k] + natural) / 3);
@@ -148,45 +151,59 @@ export function buildMine() {
         : colors[t];
     tri(a.v, b.v, c.v, paint(clr, lum));
   }
-  // Broad irregular benches continue past the driveable pit to the horizon.
-  // Shared vertices keep the crest of each band connected to its apron.
+  // Start the outer benches at the actual perimeter of the terrain grid.
+  // A fixed-height skirt inside the grid can cut across the descending roads.
+  // Use a multiple of eight so every corner is a segment endpoint.
   const segments = 288;
+  const rim = Array.from({ length: segments }, (_, i) => {
+    const t = (i * 2 * Math.PI) / segments;
+    const cs = Math.cos(t),
+      sn = Math.sin(t);
+    const scale = Math.max(Math.abs(cs), Math.abs(sn));
+    const col = Math.round(((cs / scale + 1) * (nx - 1)) / 2);
+    const row = Math.round(((sn / scale + 1) * (ny - 1)) / 2);
+    // Circumscribe the grid with a rounded bench. Even at a corner the
+    // dominant component has magnitude >= 1, before the outward offset.
+    const r = (2 / (cs ** 6 + sn ** 6)) ** (1 / 6);
+    const plant = 52 * Math.max(0, Math.cos(t - 0.4)) ** 9;
+    return { index: row * nx + col, t, dx: cs * r, dz: sn * r, plant };
+  });
   let lastRing;
   function ring(offset, y, color, rock = 0) {
-    const next = [];
-    for (let i = 0; i < segments; i++) {
-      const t = (i * 2 * Math.PI) / segments,
-        cs = Math.cos(t),
-        sn = Math.sin(t);
-      const r = 1 / Math.pow(Math.pow(Math.abs(cs), 3.15) + Math.pow(Math.abs(sn), 3.15), 1 / 3.15),
-        irregular =
-          2.4 * Math.sin(t * 5 + 0.1 * y) +
-          1.5 * Math.cos(t * 7) +
-          0.64 * Math.sin(t * 21) +
-          rand() * 0.7;
-      const distance =
-        offset + irregular + (offset >= 0 ? 52 * Math.pow(Math.max(0, Math.cos(t - 0.4)), 9) : 0);
-      next.push(
-        new T.Vector3(
-          cs * r * (130 + distance),
-          y + rand() * (rock ? 0.55 : 0.16),
-          sn * r * (100 + distance),
-        ),
+    const next = rim.map(({ t, dx, dz, plant }) => {
+      const irregular =
+        2.4 * Math.sin(t * 5 + 0.1 * y) +
+        1.5 * Math.cos(t * 7) +
+        0.64 * Math.sin(t * 21) +
+        rand() * 0.7;
+      const distance = Math.max(1, offset + irregular) + plant;
+      return new T.Vector3(
+        dx * (width / 20 + distance),
+        y + rand() * (rock ? 0.55 : 0.16),
+        dz * (height / 20 + distance),
       );
-    }
-    if (lastRing)
-      for (let i = 0; i < segments; i++) {
-        const j = (i + 1) % segments;
-        const c = paint(
-          color,
-          (rock ? 0.79 + 0.38 * rand() : 0.98 + 0.04 * rand()) *
-            (1 + 0.13 * Math.sin((5.1 * i) / segments)),
-        );
+    });
+    for (let i = 0; i < segments; i++) {
+      const j = (i + 1) % segments;
+      const c = paint(
+        color,
+        (rock ? 0.79 + 0.38 * rand() : 0.98 + 0.04 * rand()) *
+          (1 + 0.13 * Math.sin((5.1 * i) / segments)),
+      );
+      if (lastRing) {
         quad(lastRing[i], lastRing[j], next[j], next[i], c);
+      } else {
+        // Join each one-metre edge to the coarser perimeter without cracks.
+        const first = rim[i].index,
+          last = rim[j].index;
+        const stride = Math.sign(last - first) * (Math.abs(last - first) < nx ? 1 : nx);
+        for (let k = first; k !== last; k += stride)
+          tri(nodes[k].v, nodes[k + stride].v, next[i], c);
+        tri(nodes[last].v, next[j], next[i], c);
       }
+    }
     lastRing = next;
   }
-  ring(-16, -2.8, 0xb9ae9f);
   ring(3, -0.42, 0xc5b7a9);
   for (let i = 0; i < 8; i++) {
     const h = i * 6.2,
@@ -211,32 +228,37 @@ export function buildMine() {
   function lateral(p, d, h) {
     return point(p.x - d * Math.sin(p.a), p.y + d * Math.cos(p.a), h);
   }
-  function strip(p, q, l, r, h, hex, gain = 1) {
-    quad(lateral(p, l, h), lateral(p, r, h), lateral(q, r, h), lateral(q, l, h), paint(hex, gain));
-  }
-  const roads = [...edges, ...spurs];
+  // Lay shoulders, paint and wheel tracks side by side. Stacking wide
+  // quads drawn at different slopes makes them cut through one another.
+  const crossSection = [-40, -32, -30, -13, -8, 0, 8, 13, 30, 32, 40];
   for (const e of roads) {
     const end = e.join || e.len;
+    const z = e.bay ? 0.092 : 0.041;
+    const row = (p) => crossSection.map((d) => lateral(p, d, z));
+    const line = paint(e.bay ? 0xe8b55d : 0xece2cd),
+      track = paint(0xc5b8a7);
+    let p = sample(e, e.entry || 0),
+      previous = row(p);
     for (let s = e.entry || 0; s < end; s += 18) {
-      const p = sample(e, s),
-        q = sample(e, Math.min(end, s + 18)),
-        z = e.bay ? 0.065 : 0.014;
-      strip(p, q, -40, 40, z, 0xada08e, 0.98 + rand() * 0.04);
-      strip(p, q, -32, 32, z + 0.027, e.bay ? 0xd6c2a5 : 0xdfd3bf, 0.986 + rand() * 0.026);
-      for (const side of [-1, 1]) {
-        strip(p, q, 30 * side, 32 * side, z + 0.051, e.bay ? 0xe8b55d : 0xece2cd);
-        strip(p, q, 8 * side, 13 * side, z + 0.046, 0xc5b8a7);
-      }
+      const q = sample(e, Math.min(end, s + 18)),
+        next = row(q);
+      const shoulder = paint(0xada08e, 0.98 + rand() * 0.04);
+      const lane = paint(e.bay ? 0xd6c2a5 : 0xdfd3bf, 0.986 + rand() * 0.026);
+      const bands = [shoulder, line, lane, track, lane, lane, track, lane, line, shoulder];
+      for (let i = 0; i < bands.length; i++)
+        quad(previous[i], previous[i + 1], next[i + 1], next[i], bands[i]);
       if ((s - (e.entry || 0)) % 144 === 36) {
         const apex = sample(e, s + 15);
         for (const side of [-1, 1])
           tri(
-            lateral(p, 12 * side, z + 0.071),
-            lateral(apex, 0, z + 0.071),
-            lateral(p, 5 * side, z + 0.071),
+            lateral(p, 12 * side, z + 0.044),
+            lateral(apex, 0, z + 0.044),
+            lateral(p, 5 * side, z + 0.044),
             paint(0xe3dfc9),
           );
       }
+      p = q;
+      previous = next;
     }
   }
   // Batch all static equipment into a single vertex-colour buffer.
@@ -290,6 +312,10 @@ export function buildMine() {
       previous = pts;
     }
   }
+  // At junctions a post on one shoulder can stand in another lane.
+  // Include the post's half-diagonal as well as the 32 dm lane half-width.
+  const inLane = (x, y, radius) =>
+    centreline.some((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < (32 + radius) ** 2);
   for (const e of roads) {
     for (let s = (e.entry || 0) + 50; s < (e.join || e.len) - 45; s += 93) {
       if (e === edges[0] || e.bay) continue;
@@ -297,6 +323,7 @@ export function buildMine() {
       const side = e === edges[3] ? -1 : 1;
       const x = p.x - 36 * side * Math.sin(p.a),
         y = p.y + 36 * side * Math.cos(p.a);
+      if (inLane(x, y, 3.2)) continue;
       box(x, y, 0, 4, 4, 1.1, 0x20252a);
       box(x, y, 0.72, 4.4, 4.4, 0.29, 0xffc142);
     }
@@ -346,6 +373,7 @@ export function buildMine() {
     const p = sample(edges[4], 1930 + 85 * i),
       x = p.x + 53 * Math.sin(p.a),
       y = p.y - 53 * Math.cos(p.a);
+    if (inLane(x, y, 4)) continue;
     box(x, y, 0, 4, 4, 1.75, 0x263343);
     box(x, y, 1.5, 5, 6, 0.44, 0xffb427);
   }
